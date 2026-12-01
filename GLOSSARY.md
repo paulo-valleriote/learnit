@@ -33,8 +33,8 @@ Algo que o Agente de estudos percebeu estar faltando, errado ou contraditório n
 _Avoid_: Correção, sugestão
 
 **Slides**:
-Material visual de apoio e revisão gerado a partir das Notas originais e/ou da Versão organizada.
-_Avoid_: Apostila
+Material visual de apoio e revisão que o Agente de estudos gera a partir das Notas originais de um Assunto, um conjunto por Assunto, e que pode ser regerado. Cada unidade é um Slide.
+_Avoid_: Apostila, apresentação, deck
 
 **Slide de revisão**:
 Slide em formato de pergunta e resposta.
