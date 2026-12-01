@@ -1,0 +1,7 @@
+# Material local, fora do repositório público
+.scratch/v1/amostras/
+.scratch/v1/prototipo/
+.scratch/v1/prototipo-organizada/
+.impeccable/
+
+__pycache__/
