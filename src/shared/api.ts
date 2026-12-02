@@ -32,4 +32,11 @@ export interface Api {
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string): Result<void>
   renameNote(subject: string, file: string, title: string): Result<string>
+  moveNote(subject: string, file: string, target: string): Result<string>
+  /** Apaga a Nota recém-criada que continua sem texto; `false` se havia algo nela. */
+  discardNote(subject: string, file: string): Result<boolean>
+  renameSubject(subject: string, name: string): Result<string>
+  // Só pela Lixeira.
+  deleteNote(subject: string, file: string): Promise<void>
+  deleteSubject(subject: string): Promise<void>
 }

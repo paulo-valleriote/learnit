@@ -11,6 +11,7 @@ import {
   protocol,
   screen,
   session,
+  shell,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
   type Rectangle,
@@ -29,7 +30,20 @@ import {
   resolveAsset,
   secureWebPreferences,
 } from './security'
-import { createNote, createSubject, listNotes, listSubjects, readNote, renameNote, saveNote } from './notes'
+import {
+  createNote,
+  createSubject,
+  deleteNote,
+  deleteSubject,
+  discardNote,
+  listNotes,
+  listSubjects,
+  moveNote,
+  readNote,
+  renameNote,
+  renameSubject,
+  saveNote,
+} from './notes'
 import { loadSettings, saveSettings, type Settings } from './settings'
 import { claimSingleInstance } from './single-instance'
 import { initialWindow } from './window-bounds'
@@ -173,6 +187,13 @@ function start(): void {
   handle('notes:read', (subject, file) => readNote(root(), text(subject), text(file)))
   handleSync('notes:save', (subject, file, body) => saveNote(root(), text(subject), text(file), text(body)))
   handleSync('notes:rename', (subject, file, title) => renameNote(root(), text(subject), text(file), text(title)))
+
+  handleSync('notes:move', (subject, file, target) => moveNote(root(), text(subject), text(file), text(target)))
+  handleSync('notes:discard', (subject, file) => discardNote(root(), text(subject), text(file)))
+  handleSync('subjects:rename', (subject, name) => renameSubject(root(), text(subject), text(name)))
+  const trash = (path: string) => shell.trashItem(path)
+  handle('notes:delete', (subject, file) => deleteNote(root(), text(subject), text(file), trash))
+  handle('subjects:delete', (subject) => deleteSubject(root(), text(subject), trash))
 
   guard(session.defaultSession)
   protocol.handle(APP_SCHEME, serveApp)

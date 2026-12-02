@@ -35,6 +35,7 @@ button, select {
 }
 
 button:hover { background: color-mix(in srgb, var(--tinta) 8%, var(--elevado)); }
+button:disabled { opacity: 0.5; background: var(--elevado); }
 
 .titlebar {
   flex: none;
@@ -144,11 +145,47 @@ button.item[aria-current='true']::before {
 .first-use code { overflow-wrap: anywhere; user-select: text; }
 .first-use .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
+.tools { display: flex; flex: none; }
+button.only-icon { display: grid; place-items: center; width: var(--controle); padding: 0; }
+.heading { min-height: var(--controle); }
+.add-note { flex: none; margin: 4px 4px 0; }
+
+.note-tools { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px 16px 0; }
+.note-tools > button { display: flex; align-items: center; gap: 8px; }
+
+/* Ancorado no botão que o abre. Flutua, então tem sombra. */
+.menu {
+  position-area: bottom span-left;
+  inset: auto;
+  width: 220px;
+  max-height: min(320px, 60vh);
+  margin: 4px 0 0;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-g);
+  background: var(--elevado);
+  color: inherit;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+.menu p { margin: 0; padding: 4px 8px; color: var(--fraco); font-size: 12px; }
+
+button.danger { border-color: var(--perigo); background: var(--perigo); color: var(--perigo-tinta); font-weight: 600; }
+button.danger:hover { background: var(--perigo); filter: brightness(1.08); }
+
+@media (max-width: 899px) {
+  .note-tools .label { display: none; }
+  .note-tools > button { justify-content: center; width: var(--controle); padding: 0; }
+}
+
 .settings-button { display: flex; align-items: center; gap: 8px; flex: none; margin-top: auto; border-color: transparent; background: none; }
 
 /* Fluent UI System Icons como arquivos, pintados com a cor do texto. */
 .icon { width: 16px; height: 16px; flex: none; background: currentColor; mask: center / contain no-repeat; }
 .icon-settings { mask-image: url('@fluentui/svg-icons/icons/settings_16_regular.svg'); }
+.icon-rename { mask-image: url('@fluentui/svg-icons/icons/rename_16_regular.svg'); }
+.icon-delete { mask-image: url('@fluentui/svg-icons/icons/delete_16_regular.svg'); }
+.icon-move { mask-image: url('@fluentui/svg-icons/icons/folder_arrow_right_16_regular.svg'); }
 
 dialog {
   width: min(400px, calc(100vw - 32px));
@@ -160,7 +197,15 @@ dialog {
 }
 dialog::backdrop { background: rgb(0 0 0 / 40%); }
 dialog label { display: flex; align-items: center; justify-content: space-between; margin: 16px 0; }
-dialog form { display: flex; justify-content: flex-end; }
+dialog form { display: flex; justify-content: flex-end; gap: 8px; }
+dialog h1 { overflow-wrap: anywhere; text-wrap: balance; }
+dialog p { margin: 12px 0 16px; }
+dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
+.folder { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 24px; }
+.folder h2 { padding: 0 0 4px; color: inherit; }
+.folder code { overflow-wrap: anywhere; user-select: text; }
+.folder p { margin: 4px 0 8px; color: var(--fraco); }
+.folder [role='alert'] { margin: 8px 0 0; color: var(--perigo); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

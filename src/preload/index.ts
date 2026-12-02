@@ -14,6 +14,11 @@ const api: Api = {
   readNote: (subject, file) => ipcRenderer.invoke('notes:read', subject, file),
   saveNote: (subject, file, body) => ipcRenderer.sendSync('notes:save', subject, file, body),
   renameNote: (subject, file, title) => ipcRenderer.sendSync('notes:rename', subject, file, title),
+  moveNote: (subject, file, target) => ipcRenderer.sendSync('notes:move', subject, file, target),
+  discardNote: (subject, file) => ipcRenderer.sendSync('notes:discard', subject, file),
+  renameSubject: (subject, name) => ipcRenderer.sendSync('subjects:rename', subject, name),
+  deleteNote: (subject, file) => ipcRenderer.invoke('notes:delete', subject, file),
+  deleteSubject: (subject) => ipcRenderer.invoke('subjects:delete', subject),
 }
 
 contextBridge.exposeInMainWorld('learnit', api)
