@@ -41,6 +41,8 @@ export interface Api {
   /** Mostra a Nota no Explorer. */
   revealNote(subject: string, file: string): Promise<void>
   copyText(text: string): Promise<void>
+  /** Abre no navegador só se for `http(s)`; o processo principal confere. */
+  openLink(url: string): Promise<void>
   /** Avisa quando a pasta raiz muda ou some; `missing` diz se sumiu. */
   onFolderChange(listener: (missing: boolean) => void): () => void
   /** A janela vai fechar: a interface confere se há texto não salvo. */

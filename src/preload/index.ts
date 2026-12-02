@@ -23,6 +23,7 @@ const api: Api = {
     ipcRenderer.invoke('notes:conflict', subject, title, created, body),
   revealNote: (subject, file) => ipcRenderer.invoke('notes:reveal', subject, file),
   copyText: (text) => ipcRenderer.invoke('text:copy', text),
+  openLink: (url) => ipcRenderer.invoke('link:open', url),
   onFolderChange: (listener) => {
     const on = (_: unknown, missing: boolean) => listener(missing)
     ipcRenderer.on('folder:changed', on)
