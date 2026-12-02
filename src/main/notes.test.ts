@@ -2,7 +2,20 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createNote, createSubject, listNotes, listSubjects, readNote, renameNote, saveNote } from './notes'
+import {
+  createNote,
+  createSubject,
+  deleteNote,
+  deleteSubject,
+  discardNote,
+  listNotes,
+  listSubjects,
+  moveNote,
+  readNote,
+  renameNote,
+  renameSubject,
+  saveNote,
+} from './notes'
 
 let root: string
 beforeEach(() => {
@@ -146,6 +159,102 @@ describe('Notas', () => {
     expect(renameNote(root, 'Saga', 'a.md', '  ')).toBe('a.md')
     expect(renameNote(root, 'Saga', 'a.md', 'a')).toBe('a.md')
     expect(readdirSync(join(root, 'Saga'))).toEqual(['a.md'])
+  })
+})
+
+describe('mover e renomear', () => {
+  beforeEach(() => {
+    createSubject(root, 'Saga')
+    createSubject(root, 'Redes')
+  })
+
+  it('move a Nota sem sobrescrever a de mesmo nome no destino', () => {
+    put('Saga/a.md', 'da Saga')
+    put('Redes/A.md', 'de Redes')
+    expect(moveNote(root, 'Saga', 'a.md', 'Redes')).toBe('a (2).md')
+    expect(get('Redes/A.md')).toBe('de Redes')
+    expect(get('Redes/a (2).md')).toBe('da Saga')
+    expect(listNotes(root, 'Saga')).toEqual([])
+  })
+
+  it('mover para um Assunto sumido não perde nem recria nada', () => {
+    put('Saga/a.md', 'x')
+    expect(() => moveNote(root, 'Saga', 'a.md', 'Sumido')).toThrow()
+    expect(get('Saga/a.md')).toBe('x')
+    expect(existsSync(join(root, 'Sumido'))).toBe(false)
+  })
+
+  it('renomear o Assunto leva `_generated/` junto', () => {
+    mkdirSync(join(root, 'Saga/_generated'))
+    put('Saga/_generated/Organized version.md', 'gerada')
+    put('Saga/a.md', 'x')
+    expect(renameSubject(root, 'Saga', 'Sagas')).toBe('Sagas')
+    expect(get('Sagas/_generated/Organized version.md')).toBe('gerada')
+    expect(get('Sagas/a.md')).toBe('x')
+    expect(listSubjects(root)).toEqual(['Redes', 'Sagas'])
+  })
+
+  it('renomear o Assunto não sobrescreve outro, mesmo vazio, e muda só maiúsculas', () => {
+    expect(renameSubject(root, 'Saga', 'redes')).toBe('redes (2)')
+    expect(renameSubject(root, 'redes (2)', 'REDES (2)')).toBe('REDES (2)')
+    expect(renameSubject(root, 'REDES (2)', ' __ ')).toBe('REDES (2)')
+    expect(listSubjects(root)).toEqual(['Redes', 'REDES (2)'])
+  })
+})
+
+describe('excluir', () => {
+  beforeEach(() => {
+    createSubject(root, 'Saga')
+    put('Saga/a.md', 'texto')
+  })
+
+  it('entrega o caminho à Lixeira', async () => {
+    const sent: string[] = []
+    const trash = async (path: string) => void sent.push(path)
+    await deleteNote(root, 'Saga', 'a.md', trash)
+    await deleteSubject(root, 'Saga', trash)
+    expect(sent).toEqual([join(root, 'Saga', 'a.md'), join(root, 'Saga')])
+  })
+
+  it('com a Lixeira falhando, mostra o erro e não apaga nada', async () => {
+    const broken = async () => {
+      throw new Error('no recycle bin')
+    }
+    for (const attempt of [deleteNote(root, 'Saga', 'a.md', broken), deleteSubject(root, 'Saga', broken)]) {
+      await expect(attempt).rejects.toThrow(/nothing was deleted\. no recycle bin/)
+    }
+    expect(get('Saga/a.md')).toBe('texto')
+  })
+
+  it('não manda para a Lixeira nada fora de um Assunto', async () => {
+    const trash = async () => {
+      throw new Error('não devia chegar aqui')
+    }
+    await expect(deleteSubject(root, '..', trash)).rejects.toThrow('Invalid')
+    await expect(deleteNote(root, 'Saga', '../a.md', trash)).rejects.toThrow('Invalid')
+  })
+})
+
+describe('descartar a Nota abandonada sem texto', () => {
+  beforeEach(() => {
+    createSubject(root, 'Saga')
+  })
+
+  it('apaga a recém-criada que continua vazia, mesmo renomeada ou com espaços', () => {
+    const { file } = createNote(root, 'Saga', now)
+    saveNote(root, 'Saga', file, '  \n ')
+    expect(discardNote(root, 'Saga', renameNote(root, 'Saga', file, 'Só o título'))).toBe(true)
+    expect(listNotes(root, 'Saga')).toEqual([])
+  })
+
+  it.each([
+    ['tem texto', '---\ncreated: 2026-01-01T10:00:00Z\n---\n\nx'],
+    ['ganhou campos por fora', '---\ncreated: 2026-01-01T10:00:00Z\ntags: a\n---\n\n'],
+    ['não foi o app que criou', ''],
+  ])('mantém a Nota que %s', (_, content) => {
+    put('Saga/n.md', content)
+    expect(discardNote(root, 'Saga', 'n.md')).toBe(false)
+    expect(get('Saga/n.md')).toBe(content)
   })
 })
 

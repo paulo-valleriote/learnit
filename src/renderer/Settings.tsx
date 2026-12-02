@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { isTheme, THEMES, type Theme } from '../shared/theme'
+import { message } from './message'
 
 const LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
-export function Settings() {
+interface Props {
+  folder: string
+  onChangeFolder: () => Promise<void>
+}
+
+export function Settings({ folder, onChangeFolder }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [theme, setTheme] = useState<Theme>('system')
+  const [error, setError] = useState('')
 
   useEffect(() => {
     void window.learnit.getTheme().then(setTheme)
@@ -19,7 +26,13 @@ export function Settings() {
 
   return (
     <>
-      <button className="settings-button" onClick={() => dialog.current?.showModal()}>
+      <button
+        className="settings-button"
+        onClick={() => {
+          setError('')
+          dialog.current?.showModal()
+        }}
+      >
         <span className="icon icon-settings" aria-hidden="true" />
         Settings
       </button>
@@ -35,6 +48,15 @@ export function Settings() {
             ))}
           </select>
         </label>
+        <section className="folder" aria-labelledby="folder-title">
+          <h2 id="folder-title">Notes folder</h2>
+          <code>{folder}</code>
+          <p>Changing it doesn't move or copy any notes.</p>
+          <button onClick={() => void onChangeFolder().catch((reason) => setError(message(reason)))}>
+            Choose another folder
+          </button>
+          {error && <p role="alert">{error}</p>}
+        </section>
         <form method="dialog">
           <button>Close</button>
         </form>

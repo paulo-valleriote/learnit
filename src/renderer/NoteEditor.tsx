@@ -3,17 +3,26 @@ import type { NoteInfo } from '../shared/api'
 
 const SAVE_AFTER = 1000
 
+export interface EditorHandle {
+  /** Grava o que estiver pendente; devolve `false` se algo ficou sem salvar. */
+  flush: () => boolean
+  /** Ao deixar a Nota: descarta a recém-criada sem texto e devolve o arquivo descartado. */
+  abandon: () => string | undefined
+}
+
+export const NO_EDITOR: EditorHandle = { flush: () => true, abandon: () => undefined }
+
 interface Props {
   subject: string
   note: NoteInfo
   body: string
-  autoFocus: boolean
-  /** Grava o que estiver pendente; devolve `false` se algo ficou sem salvar. */
-  flushRef: { current: () => boolean }
+  /** Criada agora: ganha o foco e, sem texto, não sobrevive a ser deixada. */
+  fresh: boolean
+  handle: { current: EditorHandle }
   onRenamed: (from: string, to: string) => void
 }
 
-export function NoteEditor({ subject, note, body, autoFocus, flushRef, onRenamed }: Props) {
+export function NoteEditor({ subject, note, body, fresh, handle, onRenamed }: Props) {
   const [text, setText] = useState(body)
   const [title, setTitle] = useState(note.title)
   const [error, setError] = useState('')
@@ -21,6 +30,7 @@ export function NoteEditor({ subject, note, body, autoFocus, flushRef, onRenamed
   const latest = useRef(body)
   const saved = useRef(body)
   const timer = useRef<number>(undefined)
+  const disposable = useRef(fresh && !body.trim())
 
   const save = () => {
     window.clearTimeout(timer.current)
@@ -51,19 +61,26 @@ export function NoteEditor({ subject, note, body, autoFocus, flushRef, onRenamed
     return true
   }
 
+  const abandon = () => {
+    if (!disposable.current) return undefined
+    const result = window.learnit.discardNote(subject, file.current)
+    return result.ok && result.value ? file.current : undefined
+  }
+
   // Em efeito, não na renderização: a limpeza do editor anterior roda antes deste.
   useLayoutEffect(() => {
-    flushRef.current = () => save() && rename()
+    handle.current = { flush: () => save() && rename(), abandon }
     return () => {
-      flushRef.current = () => true
+      handle.current = NO_EDITOR
     }
   })
 
   useLayoutEffect(() => {
-    const flush = () => void flushRef.current()
+    const flush = () => void handle.current.flush()
     // Impedir o descarregamento mantém a janela aberta com o texto que não foi salvo.
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!flushRef.current()) event.preventDefault()
+      if (!handle.current.flush()) event.preventDefault()
+      else handle.current.abandon()
     }
     window.addEventListener('blur', flush)
     window.addEventListener('beforeunload', beforeUnload)
@@ -72,11 +89,12 @@ export function NoteEditor({ subject, note, body, autoFocus, flushRef, onRenamed
       window.removeEventListener('beforeunload', beforeUnload)
       window.clearTimeout(timer.current)
     }
-  }, [flushRef])
+  }, [handle])
 
   const type = (value: string) => {
     setText(value)
     latest.current = value
+    if (value.trim()) disposable.current = false
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(save, SAVE_AFTER)
   }
@@ -95,7 +113,7 @@ export function NoteEditor({ subject, note, body, autoFocus, flushRef, onRenamed
       <textarea
         aria-label="Note text"
         value={text}
-        autoFocus={autoFocus}
+        autoFocus={fresh}
         onChange={(event) => type(event.target.value)}
         onBlur={save}
       />

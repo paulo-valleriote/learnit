@@ -107,11 +107,32 @@ export function listSubjects(root: string): string[] {
     .sort((a, b) => a.localeCompare(b, 'en-US'))
 }
 
+// `.` e `_` no começo esconderiam o Assunto.
+const subjectName = (typed: string) => safeName(typed.replace(/^[\s._]+/, ''))
+
 export function createSubject(root: string, typed: string): string {
-  // `.` e `_` no começo esconderiam o Assunto.
-  const name = safeName(typed.replace(/^[\s._]+/, ''))
+  const name = subjectName(typed)
   if (!name) throw new Error('Type a name for the subject.')
   return claim(root, name, '', (path) => mkdirSync(path))
+}
+
+/** A pasta inteira muda de nome, com `_generated/`; nome vazio mantém o atual. */
+export function renameSubject(root: string, subject: string, typed: string): string {
+  const path = subjectPath(root, subject)
+  const name = subjectName(typed)
+  if (!name || name === subject) return subject
+  statSync(path)
+
+  // Sem pasta vazia de reserva: o Windows não renomeia por cima dela. Mudar só maiúsculas não colide consigo.
+  const taken = new Set(
+    readdirSync(root)
+      .filter((entry) => entry !== subject)
+      .map((entry) => entry.toLowerCase()),
+  )
+  let next = name
+  for (let n = 2; taken.has(next.toLowerCase()); n++) next = `${name} (${n})`
+  renameSync(path, join(root, next))
+  return next
 }
 
 function noteInfo(path: string, file: string): NoteInfo {
@@ -184,8 +205,21 @@ export function renameNote(root: string, subject: string, file: string, title: s
     return next
   }
 
-  // `rename` sobrescreve: primeiro reserva o destino com um arquivo vazio nosso.
-  return claim(dir, name, extension, (target) => {
+  return moveInto(path, dir, name, extension)
+}
+
+/** Devolve o nome do arquivo no Assunto de destino, numerado se já houver outro igual. */
+export function moveNote(root: string, subject: string, file: string, target: string): string {
+  const path = notePath(root, subject, file)
+  const dir = subjectPath(root, target)
+  if (target === subject) return file
+  statSync(path)
+  return moveInto(path, dir, file.slice(0, -3), file.slice(-3))
+}
+
+// `rename` sobrescreve: primeiro reserva o destino com um arquivo vazio nosso.
+function moveInto(path: string, dir: string, base: string, extension: string): string {
+  return claim(dir, base, extension, (target) => {
     writeFileSync(target, '', { flag: 'wx' })
     try {
       renameSync(path, target)
@@ -194,4 +228,38 @@ export function renameNote(root: string, subject: string, file: string, title: s
       throw error
     }
   })
+}
+
+/** Manda para a Lixeira (`shell.trashItem`). Excluir nunca tem outro caminho. */
+export type Trash = (path: string) => Promise<void>
+
+async function toTrash(path: string, trash: Trash): Promise<void> {
+  try {
+    await trash(path)
+  } catch (error) {
+    throw new Error(
+      `Couldn't move it to the Recycle Bin, so nothing was deleted. ${(error as Error).message}`,
+    )
+  }
+}
+
+export const deleteNote = async (root: string, subject: string, file: string, trash: Trash) =>
+  toTrash(notePath(root, subject, file), trash)
+
+export const deleteSubject = async (root: string, subject: string, trash: Trash) =>
+  toTrash(subjectPath(root, subject), trash)
+
+// O cabeçalho exatamente como `createNote` escreve: nada que alguém tenha acrescentado.
+const UNTOUCHED = /^---\r?\ncreated: [^\r\n]*\r?\n---\r?\n(\r?\n)?$/
+
+/**
+ * Apaga a Nota recém-criada e abandonada sem texto. Não é uma exclusão da pessoa e não passa
+ * pela Lixeira; por isso confere no disco que não há nada a perder.
+ */
+export function discardNote(root: string, subject: string, file: string): boolean {
+  const path = notePath(root, subject, file)
+  const { header, body } = split(readText(path))
+  if (body.trim() || !UNTOUCHED.test(header)) return false
+  rmSync(path)
+  return true
 }

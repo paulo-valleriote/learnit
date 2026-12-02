@@ -15,7 +15,7 @@ export function App() {
       <header className="titlebar">learn it</header>
       {state &&
         (state.folder ? (
-          <Library />
+          <Library key={state.folder} folder={state.folder} onFolder={(folder) => setState({ ...state, folder })} />
         ) : (
           <FirstUse suggested={state.suggested} onDone={(folder) => setState({ ...state, folder })} />
         ))}
