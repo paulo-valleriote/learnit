@@ -48,6 +48,7 @@ import {
   saveConflict,
   saveNote,
 } from './notes'
+import { openWebLink } from './links'
 import { loadSettings, saveSettings, type Settings } from './settings'
 import { claimSingleInstance } from './single-instance'
 import { initialWindow } from './window-bounds'
@@ -257,6 +258,7 @@ function start(): void {
   )
   handle('notes:reveal', (subject, file) => shell.showItemInFolder(notePath(root(), text(subject), text(file))))
   handle('text:copy', (value) => clipboard.writeText(text(value)))
+  handle('link:open', (url) => openWebLink(url, (link) => shell.openExternal(link)))
   handle('window:close', () => {
     closing = true
     mainWindow?.close()
