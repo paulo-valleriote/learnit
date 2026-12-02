@@ -12,3 +12,7 @@ __pycache__/
 # Build do motor
 .build/
 dist/
+
+# App
+node_modules/
+out/

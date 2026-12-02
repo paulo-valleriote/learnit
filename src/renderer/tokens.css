@@ -1,0 +1,65 @@
+/* Spec, seção 5. O tema segue o Windows; fixar muda `nativeTheme`, que muda a consulta abaixo. */
+:root {
+  color-scheme: light dark;
+  --base: #e9edf7;
+  --coluna: #f2f4fb;
+  --folha: #fbfcfe;
+  --elevado: #ffffff;
+  --tinta: #1b2541;
+  --fraco: #535d76;
+  --linha: #d6dbe6;
+  --borda: #79839c;
+  --acao: #2d48c0;
+  --acao-tinta: #ffffff;
+  --acao-texto: #2d48c0;
+  --sel: #d7e3ff;
+  --sel-tinta: #1b2541;
+  --perigo: #be2517;
+  --perigo-tinta: #ffffff;
+  --ok: #1e7546;
+  --atencao: #764a05;
+  --atencao-f: #fee5b0;
+  --erro: #fed2de;
+  --erro-f: #b82d67;
+  --contra: #dbc3fa;
+  --contra-f: #7a41af;
+  --lacuna: #d3f6ff;
+  --lacuna-f: #046f87;
+
+  --f-texto: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --f-titulo: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --f-codigo: "Cascadia Mono", Consolas, monospace;
+
+  --raio: 6px;
+  --raio-g: 10px;
+  --controle: 32px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --base: #0e121e;
+    --coluna: #141927;
+    --folha: #1a202f;
+    --elevado: #252c3e;
+    --tinta: #e4e8f0;
+    --fraco: #a9b1c5;
+    --linha: #333a4d;
+    --borda: #7c869f;
+    --acao: #4566d9;
+    --acao-tinta: #ffffff;
+    --acao-texto: #a2bcff;
+    --sel: #2c3d6c;
+    --sel-tinta: #e4e8f0;
+    --perigo: #f8907f;
+    --perigo-tinta: #230704;
+    --ok: #81d39f;
+    --atencao: #f4c677;
+    --atencao-f: #4f3815;
+    --erro: #64283e;
+    --erro-f: #f696b4;
+    --contra: #442761;
+    --contra-f: #c8a5f0;
+    --lacuna: #1e5b69;
+    --lacuna-f: #74cde2;
+  }
+}
