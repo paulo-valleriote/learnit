@@ -7,3 +7,6 @@ export function externalChange(disk: string | undefined, saved: string, pending:
   if (disk === saved) return 'keep'
   return pending ? 'conflict' : 'reload'
 }
+
+// Leitura que falhou porque a Nota sumiu ou ficou ilegível; outros erros (travada, nuvem) são transitórios.
+export const isGoneError = (reason: string) => /ENOENT|not UTF-8|larger than 1 MB/.test(reason)

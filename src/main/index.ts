@@ -121,6 +121,28 @@ function createMainWindow(settings: Settings, save: () => void): BrowserWindow {
     window.webContents.send('window:closing')
   })
   window.on('closed', () => (mainWindow = undefined))
+  // Renderer caído: não há como salvar o que estava na tela; a janela fecha em vez de ficar presa.
+  window.webContents.on('render-process-gone', () => window.destroy())
+  // Renderer travado não responde ao pedido de fechar: a pessoa escolhe esperar ou fechar.
+  let asking = false
+  window.on('unresponsive', () => {
+    if (asking) return
+    asking = true
+    void dialog
+      .showMessageBox(window, {
+        type: 'warning',
+        message: "learn it isn't responding.",
+        buttons: ['Wait', 'Close'],
+        defaultId: 0,
+        cancelId: 0,
+      })
+      .then(({ response }) => {
+        asking = false
+        if (response === 1) window.destroy()
+      })
+  })
+  // Desligar ou sair do Windows não espera a pergunta da interface.
+  window.on('session-end', () => (closing = true))
   void window.loadURL(APP_URL)
   return window
 }
@@ -239,7 +261,9 @@ function start(): void {
     closing = true
     mainWindow?.close()
   })
-  handleSync('notes:save', (subject, file, body) => saveNote(root(), text(subject), text(file), text(body)))
+  handleSync('notes:save', (subject, file, body, seen) =>
+    saveNote(root(), text(subject), text(file), text(body), text(seen)),
+  )
   handleSync('notes:rename', (subject, file, title) => renameNote(root(), text(subject), text(file), text(title)))
 
   handleSync('notes:move', (subject, file, target) => moveNote(root(), text(subject), text(file), text(target)))

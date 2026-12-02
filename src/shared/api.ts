@@ -17,6 +17,9 @@ export interface FolderState {
   missing?: boolean
 }
 
+/** `changed`: o arquivo mudou por fora desde o último texto visto; `gone`: sumiu. Nada é gravado nesses casos. */
+export type SaveOutcome = 'saved' | 'changed' | 'gone'
+
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
 /** O que a interface pode pedir ao processo principal. */
@@ -44,7 +47,7 @@ export interface Api {
   onClosing(listener: () => void): () => void
   closeWindow(): Promise<void>
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
-  saveNote(subject: string, file: string, body: string): Result<void>
+  saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>
   renameNote(subject: string, file: string, title: string): Result<string>
   moveNote(subject: string, file: string, target: string): Result<string>
   /** Apaga a Nota recém-criada que continua sem texto; `false` se havia algo nela. */

@@ -135,8 +135,26 @@ describe('Notas', () => {
   })
 
   it('salvar não recria uma Nota que não existe mais', () => {
-    expect(() => saveNote(root, 'Saga', 'sumida.md', 'x')).toThrow()
+    expect(saveNote(root, 'Saga', 'sumida.md', 'x')).toBe('gone')
     expect(readdirSync(join(root, 'Saga'))).toEqual([])
+  })
+
+  it('salvar não recria a pasta do Assunto que sumiu', () => {
+    expect(saveNote(root, 'Sumiu', 'n.md', 'x', '')).toBe('gone')
+    expect(existsSync(join(root, 'Sumiu'))).toBe(false)
+  })
+
+  it('não grava por cima de mudança feita por fora desde o último texto visto', () => {
+    put('Saga/n.md', '---\ncreated: 2026-01-01T10:00:00Z\n---\n\nde fora')
+    expect(saveNote(root, 'Saga', 'n.md', 'meu', 'antigo')).toBe('changed')
+    expect(get('Saga/n.md')).toContain('de fora')
+    expect(saveNote(root, 'Saga', 'n.md', 'meu', 'de fora')).toBe('saved')
+    expect(get('Saga/n.md')).toContain('meu')
+  })
+
+  it('compara o texto visto sem diferença de quebra de linha', () => {
+    put('Saga/n.md', '---\r\ncreated: 2026-01-01T10:00:00Z\r\n---\r\n\r\num\r\ndois')
+    expect(saveNote(root, 'Saga', 'n.md', 'um\nTRÊS', 'um\ndois')).toBe('saved')
   })
 
   it('o título renomeia o arquivo sem sobrescrever outro', () => {

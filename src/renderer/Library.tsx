@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react'
 import type { NoteInfo } from '../shared/api'
-import { ConfirmClose } from './ConfirmClose'
 import { ConfirmDelete } from './ConfirmDelete'
 import { message } from './message'
 import { NO_EDITOR, NoteEditor } from './NoteEditor'
@@ -17,7 +16,23 @@ interface Open {
 
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 
-export function Library({ folder, onFolder }: { folder: string; onFolder: (folder: string) => void }) {
+/** O que o App precisa saber do editor para fechar ou trocar de pasta sem perder texto. */
+export interface Guard {
+  flush: () => boolean
+  abandon: () => void
+  /** Texto que não foi gravado; `undefined` se nada está pendente. */
+  unsaved: () => string | undefined
+}
+
+export function Library({
+  folder,
+  onFolder,
+  guard,
+}: {
+  folder: string
+  onFolder: (folder: string) => void
+  guard: MutableRefObject<Guard | undefined>
+}) {
   const [subjects, setSubjects] = useState<string[]>([])
   const [subject, setSubject] = useState<string>()
   const [notes, setNotes] = useState<NoteInfo[]>([])
@@ -26,7 +41,6 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState<'note' | 'subject'>()
-  const [closing, setClosing] = useState(false)
   const editor = useRef(NO_EDITOR)
   const opening = useRef(0)
 
@@ -147,19 +161,16 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
 
   useEffect(() => window.learnit.onFolderChange(() => attempt(refresh)), [subject])
 
-  // Fechar com texto não salvo pergunta antes; o `close` da janela espera a resposta.
-  const closeNow = () => {
-    editor.current.abandon()
-    void window.learnit.closeWindow()
-  }
-  useEffect(
-    () =>
-      window.learnit.onClosing(() => {
-        if (editor.current.flush()) closeNow()
-        else setClosing(true)
-      }),
-    [],
-  )
+  useEffect(() => {
+    guard.current = {
+      flush: () => editor.current.flush(),
+      abandon: () => void editor.current.abandon(),
+      unsaved: () => (editor.current.pending() ? editor.current.text() : undefined),
+    }
+    return () => {
+      guard.current = undefined
+    }
+  }, [guard])
 
   const reveal = () => attempt(() => window.learnit.revealNote(subject!, open!.note.file))
 
@@ -379,7 +390,6 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
           />
         )}
       </main>
-      {closing && <ConfirmClose onKeep={() => setClosing(false)} onClose={closeNow} />}
       {deleting && (
         <ConfirmDelete
           name={deleting === 'note' ? open!.note.title : subject!}
