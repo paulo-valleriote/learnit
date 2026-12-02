@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { NoteInfo } from '../shared/api'
+import { ConfirmClose } from './ConfirmClose'
 import { ConfirmDelete } from './ConfirmDelete'
 import { message } from './message'
 import { NO_EDITOR, NoteEditor } from './NoteEditor'
 import { Settings } from './Settings'
+import { Unreadable } from './Unreadable'
 
 interface Open {
   /** Muda a cada abertura, não a cada renomeação: o editor continua o mesmo. */
@@ -24,6 +26,7 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState<'note' | 'subject'>()
+  const [closing, setClosing] = useState(false)
   const editor = useRef(NO_EDITOR)
   const opening = useRef(0)
 
@@ -39,6 +42,11 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
   // Cada abertura tem um número; resposta de uma abertura que ficou para trás é descartada.
   const show = async (inSubject: string, note: NoteInfo | undefined, ticket: number, fresh = false) => {
     if (!note) return setOpen(undefined)
+    // Ilegível não tem editor: aparece com o motivo e nada é lido para edição.
+    if (note.unreadable) {
+      if (ticket === opening.current) setOpen({ key: ticket, note, body: '', fresh: false })
+      return
+    }
     const body = await window.learnit.readNote(inSubject, note.file)
     // Entre o clique e a leitura a pessoa pode ter digitado na Nota anterior.
     if (ticket === opening.current && editor.current.flush()) setOpen({ key: ticket, note, body, fresh })
@@ -106,7 +114,72 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
   const renamed = (from: string, to: string) =>
     setNotes((list) => list.map((note) => (note.file === from ? { ...note, file: to, title: to.slice(0, -3) } : note)))
 
+  const renamedOpen = (from: string, to: string) => {
+    renamed(from, to)
+    setOpen((current) =>
+      current?.note.file === from ? { ...current, note: { ...current.note, file: to, title: to.slice(0, -3) } } : current,
+    )
+  }
+
   const forget = (file: string) => setNotes((list) => list.filter((note) => note.file !== file))
+
+  // Sem Assunto aberto: a tela volta ao estado inicial da coluna de Notas.
+  const closeSubject = () => {
+    opening.current++
+    editor.current = NO_EDITOR
+    setSubject(undefined)
+    setNotes([])
+    setOpen(undefined)
+    setRenaming(false)
+  }
+
+  // Mudança por fora (spec, seção 3). Assunto sumido sem pendência fecha; com pendência, o texto é salvo.
+  const refresh = async () => {
+    const names = await window.learnit.listSubjects()
+    setSubjects(names)
+    if (!subject) return
+    if (!names.includes(subject) && !editor.current.pending()) return closeSubject()
+    await editor.current.sync()
+    const after = await window.learnit.listSubjects()
+    setSubjects(after)
+    if (after.includes(subject)) setNotes(await window.learnit.listNotes(subject))
+  }
+
+  useEffect(() => window.learnit.onFolderChange(() => attempt(refresh)), [subject])
+
+  // Fechar com texto não salvo pergunta antes; o `close` da janela espera a resposta.
+  const closeNow = () => {
+    editor.current.abandon()
+    void window.learnit.closeWindow()
+  }
+  useEffect(
+    () =>
+      window.learnit.onClosing(() => {
+        if (editor.current.flush()) closeNow()
+        else setClosing(true)
+      }),
+    [],
+  )
+
+  const reveal = () => attempt(() => window.learnit.revealNote(subject!, open!.note.file))
+
+  // Tenta de novo a leitura da Nota ilegível: ela pode ter voltado a abrir.
+  const retry = () => {
+    const file = open!.note.file
+    leaving(async (ticket) => {
+      const list = await window.learnit.listNotes(subject!)
+      setNotes(list)
+      await show(subject!, list.find((note) => note.file === file), ticket)
+    })
+  }
+
+  const renameOpen = (title: string) => {
+    const from = open!.note.file
+    const result = window.learnit.renameNote(subject!, from, title)
+    if (!result.ok) return setError(`Not renamed. ${result.error}`)
+    setError('')
+    renamedOpen(from, result.value)
+  }
 
   // A Nota aberta saiu do Assunto: abre a que ficou no lugar dela.
   const removeOpen = (file: string) => {
@@ -146,11 +219,7 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
       removeOpen(open!.note.file)
     } else {
       await window.learnit.deleteSubject(subject!)
-      opening.current++
-      editor.current = NO_EDITOR
-      setSubject(undefined)
-      setNotes([])
-      setOpen(undefined)
+      closeSubject()
       setSubjects(await window.learnit.listSubjects())
     }
     setError('')
@@ -249,7 +318,7 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
             <li key={note.file}>
               <button className="item" aria-current={note.file === open?.note.file} onClick={() => openNote(note)}>
                 <span>{note.title}</span>
-                <small>{date.format(new Date(note.created))}</small>
+                <small>{note.unreadable ?? date.format(new Date(note.created))}</small>
               </button>
             </li>
           ))}
@@ -288,7 +357,16 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
             </button>
           </div>
         )}
-        {open && subject && (
+        {open && subject && open.note.unreadable && (
+          <Unreadable
+            key={open.note.file}
+            note={open.note}
+            onRename={renameOpen}
+            onRetry={retry}
+            onReveal={reveal}
+          />
+        )}
+        {open && subject && !open.note.unreadable && (
           <NoteEditor
             key={open.key}
             subject={subject}
@@ -296,17 +374,12 @@ export function Library({ folder, onFolder }: { folder: string; onFolder: (folde
             body={open.body}
             fresh={open.fresh}
             handle={editor}
-            onRenamed={(from, to) => {
-              renamed(from, to)
-              setOpen((current) =>
-                current?.note.file === from
-                  ? { ...current, note: { ...current.note, file: to, title: to.slice(0, -3) } }
-                  : current,
-              )
-            }}
+            onRenamed={renamedOpen}
+            onGone={() => setOpen(undefined)}
           />
         )}
       </main>
+      {closing && <ConfirmClose onKeep={() => setClosing(false)} onClose={closeNow} />}
       {deleting && (
         <ConfirmDelete
           name={deleting === 'note' ? open!.note.title : subject!}

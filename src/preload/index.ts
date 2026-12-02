@@ -19,6 +19,21 @@ const api: Api = {
   renameSubject: (subject, name) => ipcRenderer.sendSync('subjects:rename', subject, name),
   deleteNote: (subject, file) => ipcRenderer.invoke('notes:delete', subject, file),
   deleteSubject: (subject) => ipcRenderer.invoke('subjects:delete', subject),
+  conflictNote: (subject, title, created, body) =>
+    ipcRenderer.invoke('notes:conflict', subject, title, created, body),
+  revealNote: (subject, file) => ipcRenderer.invoke('notes:reveal', subject, file),
+  copyText: (text) => ipcRenderer.invoke('text:copy', text),
+  onFolderChange: (listener) => {
+    const on = (_: unknown, missing: boolean) => listener(missing)
+    ipcRenderer.on('folder:changed', on)
+    return () => void ipcRenderer.off('folder:changed', on)
+  },
+  onClosing: (listener) => {
+    const on = () => listener()
+    ipcRenderer.on('window:closing', on)
+    return () => void ipcRenderer.off('window:closing', on)
+  },
+  closeWindow: () => ipcRenderer.invoke('window:close'),
 }
 
 contextBridge.exposeInMainWorld('learnit', api)
