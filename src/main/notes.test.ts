@@ -13,7 +13,9 @@ import {
   moveNote,
   readNote,
   renameNote,
+  folderExists,
   renameSubject,
+  saveConflict,
   saveNote,
 } from './notes'
 
@@ -133,8 +135,26 @@ describe('Notas', () => {
   })
 
   it('salvar não recria uma Nota que não existe mais', () => {
-    expect(() => saveNote(root, 'Saga', 'sumida.md', 'x')).toThrow()
+    expect(saveNote(root, 'Saga', 'sumida.md', 'x')).toBe('gone')
     expect(readdirSync(join(root, 'Saga'))).toEqual([])
+  })
+
+  it('salvar não recria a pasta do Assunto que sumiu', () => {
+    expect(saveNote(root, 'Sumiu', 'n.md', 'x', '')).toBe('gone')
+    expect(existsSync(join(root, 'Sumiu'))).toBe(false)
+  })
+
+  it('não grava por cima de mudança feita por fora desde o último texto visto', () => {
+    put('Saga/n.md', '---\ncreated: 2026-01-01T10:00:00Z\n---\n\nde fora')
+    expect(saveNote(root, 'Saga', 'n.md', 'meu', 'antigo')).toBe('changed')
+    expect(get('Saga/n.md')).toContain('de fora')
+    expect(saveNote(root, 'Saga', 'n.md', 'meu', 'de fora')).toBe('saved')
+    expect(get('Saga/n.md')).toContain('meu')
+  })
+
+  it('compara o texto visto sem diferença de quebra de linha', () => {
+    put('Saga/n.md', '---\r\ncreated: 2026-01-01T10:00:00Z\r\n---\r\n\r\num\r\ndois')
+    expect(saveNote(root, 'Saga', 'n.md', 'um\nTRÊS', 'um\ndois')).toBe('saved')
   })
 
   it('o título renomeia o arquivo sem sobrescrever outro', () => {
@@ -281,5 +301,61 @@ describe('o que fica de fora', () => {
     expect(() => readNote(root, subject, file)).toThrow('Invalid')
     expect(() => saveNote(root, subject, file, 'x')).toThrow('Invalid')
     expect(() => renameNote(root, subject, file, 'x')).toThrow('Invalid')
+  })
+})
+
+describe('Nota ilegível', () => {
+  beforeEach(() => mkdirSync(join(root, 'Saga')))
+  it('aparece na lista com o motivo, e mover, renomear e excluir continuam permitidos', () => {
+    put('Saga/ruim.md', Buffer.from([0x61, 0xff]))
+    put('Saga/grande.md', Buffer.alloc(1024 * 1024 + 1, 'a'))
+    const notes = listNotes(root, 'Saga')
+    expect(Object.fromEntries(notes.map((note) => [note.title, note.unreadable]))).toEqual({
+      ruim: 'This note is not UTF-8 text.',
+      grande: 'This note is larger than 1 MB.',
+    })
+    mkdirSync(join(root, 'Redes'))
+    expect(moveNote(root, 'Saga', 'ruim.md', 'Redes')).toBe('ruim.md')
+    expect(renameNote(root, 'Redes', 'ruim.md', 'outra')).toBe('outra.md')
+    expect(readFileSync(join(root, 'Redes/outra.md'))).toEqual(Buffer.from([0x61, 0xff]))
+  })
+
+  it('uma Nota lida normalmente não traz motivo', () => {
+    createNote(root, 'Saga', now)
+    expect(listNotes(root, 'Saga')[0]).not.toHaveProperty('unreadable')
+  })
+})
+
+describe('texto que não pode ser salvo na Nota', () => {
+  beforeEach(() => mkdirSync(join(root, 'Saga')))
+  it('vai para `<título> (conflict).md` com a data da Nota, sem sobrescrever', () => {
+    put('Saga/n.md', 'de fora')
+    const created = '2026-01-01T13:00:00.000Z'
+    expect(saveConflict(root, 'Saga', 'n', created, 'meu texto')).toBe('n (conflict).md')
+    expect(saveConflict(root, 'Saga', 'n', created, 'outro')).toBe('n (conflict) (2).md')
+    expect(get('Saga/n (conflict).md')).toBe(`---\ncreated: ${created}\n---\n\nmeu texto`)
+    expect(get('Saga/n.md')).toBe('de fora')
+  })
+
+  it('recria a pasta do Assunto que sumiu, mas nunca a pasta raiz', () => {
+    expect(saveConflict(root, 'Sumiu', 'n', '2026-01-01T13:00:00.000Z', 'x')).toBe('n (conflict).md')
+    expect(listSubjects(root)).toEqual(['Saga', 'Sumiu'])
+    const gone = join(root, 'raiz')
+    expect(() => saveConflict(gone, 'Saga', 'n', '2026-01-01T13:00:00.000Z', 'x')).toThrow()
+    expect(existsSync(gone)).toBe(false)
+  })
+
+  it('não aceita um título que saia da pasta do Assunto', () => {
+    expect(() => saveConflict(root, 'Saga', '../fora', '2026-01-01T13:00:00.000Z', 'x')).not.toThrow()
+    expect(existsSync(join(root, 'fora (conflict).md'))).toBe(false)
+    expect(() => saveConflict(root, 'Saga', '..', '2026-01-01T13:00:00.000Z', 'x')).toThrow('Invalid note')
+  })
+})
+
+describe('pasta raiz', () => {
+  it('diz se existe, sem criar nada', () => {
+    expect(folderExists(root)).toBe(true)
+    expect(folderExists(join(root, 'sumiu'))).toBe(false)
+    expect(existsSync(join(root, 'sumiu'))).toBe(false)
   })
 })

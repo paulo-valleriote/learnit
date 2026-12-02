@@ -1,9 +1,10 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, watch, type FSWatcher } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -36,12 +37,15 @@ import {
   deleteNote,
   deleteSubject,
   discardNote,
+  folderExists,
   listNotes,
   listSubjects,
   moveNote,
+  notePath,
   readNote,
   renameNote,
   renameSubject,
+  saveConflict,
   saveNote,
 } from './notes'
 import { loadSettings, saveSettings, type Settings } from './settings'
@@ -58,6 +62,10 @@ const MIME: Record<string, string> = {
 
 const appRoot = join(__dirname, '../..')
 let mainWindow: BrowserWindow | undefined
+// Fechar pede confirmação na interface; depois dela, a janela fecha de verdade.
+let closing = false
+let watcher: FSWatcher | undefined
+let poll: NodeJS.Timeout | undefined
 
 async function serveApp(request: Request): Promise<Response> {
   const file = resolveAsset(join(appRoot, 'out/renderer'), request.url)
@@ -105,13 +113,67 @@ function createMainWindow(settings: Settings, save: () => void): BrowserWindow {
     if (maximized) window.maximize()
     window.show()
   })
-  window.on('close', () => {
+  window.on('close', (event) => {
     settings.window = { bounds: window.getNormalBounds(), maximized: window.isMaximized() }
     save()
+    if (closing) return
+    event.preventDefault()
+    window.webContents.send('window:closing')
   })
   window.on('closed', () => (mainWindow = undefined))
+  // Renderer caído: não há como salvar o que estava na tela; a janela fecha em vez de ficar presa.
+  window.webContents.on('render-process-gone', () => window.destroy())
+  // Renderer travado não responde ao pedido de fechar: a pessoa escolhe esperar ou fechar.
+  let asking = false
+  window.on('unresponsive', () => {
+    if (asking) return
+    asking = true
+    void dialog
+      .showMessageBox(window, {
+        type: 'warning',
+        message: "learn it isn't responding.",
+        buttons: ['Wait', 'Close'],
+        defaultId: 0,
+        cancelId: 0,
+      })
+      .then(({ response }) => {
+        asking = false
+        if (response === 1) window.destroy()
+      })
+  })
+  // Desligar ou sair do Windows não espera a pergunta da interface.
+  window.on('session-end', () => (closing = true))
   void window.loadURL(APP_URL)
   return window
+}
+
+/**
+ * Avisa a interface quando a pasta muda ou some; o watcher recursivo cobre Assuntos e Notas.
+ * Começa avisando, para que a interface releia a pasta ao (re)abri-la.
+ */
+function watchFolder(folder: string): void {
+  watcher?.close()
+  clearInterval(poll)
+  let missing = false
+  let timer: NodeJS.Timeout | undefined
+  const notify = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      missing = !folderExists(folder)
+      mainWindow?.webContents.send('folder:changed', missing)
+    }, 150)
+  }
+  try {
+    watcher = watch(folder, { recursive: true }, notify)
+    watcher.on('error', notify)
+  } catch {
+    // Pasta sumida: o aviso abaixo diz à interface.
+  }
+  // Pasta apagada nem sempre gera evento no Windows: confere a cada 2 s e avisa só quando muda.
+  poll = setInterval(() => {
+    if (!folderExists(folder) !== missing) notify()
+  }, 2000)
+  notify()
 }
 
 function start(): void {
@@ -161,7 +223,11 @@ function start(): void {
   // A pasta só vem do seletor do Windows ou da sugestão, nunca de um caminho enviado pela interface.
   const suggested = () => join(app.getPath('documents'), 'learn it')
   let chosen: string | undefined
-  handle('folder:get', () => ({ folder: settings.folder, suggested: suggested() }))
+  handle('folder:get', () => {
+    // Ao pedir de novo (Try again), o watcher volta a valer se a pasta reapareceu.
+    if (settings.folder) watchFolder(settings.folder)
+    return { folder: settings.folder, suggested: suggested(), missing: settings.folder !== undefined && !folderExists(settings.folder) }
+  })
   handle('folder:choose', async () => {
     const result = await dialog.showOpenDialog(mainWindow!, { properties: ['openDirectory', 'createDirectory'] })
     if (result.canceled) return undefined
@@ -173,6 +239,7 @@ function start(): void {
     mkdirSync(folder, { recursive: true })
     settings.folder = folder
     save()
+    watchFolder(folder)
     return folder
   })
 
@@ -185,7 +252,18 @@ function start(): void {
   handle('notes:list', (subject) => listNotes(root(), text(subject)))
   handle('notes:create', (subject) => createNote(root(), text(subject)))
   handle('notes:read', (subject, file) => readNote(root(), text(subject), text(file)))
-  handleSync('notes:save', (subject, file, body) => saveNote(root(), text(subject), text(file), text(body)))
+  handle('notes:conflict', (subject, title, created, body) =>
+    saveConflict(root(), text(subject), text(title), text(created), text(body)),
+  )
+  handle('notes:reveal', (subject, file) => shell.showItemInFolder(notePath(root(), text(subject), text(file))))
+  handle('text:copy', (value) => clipboard.writeText(text(value)))
+  handle('window:close', () => {
+    closing = true
+    mainWindow?.close()
+  })
+  handleSync('notes:save', (subject, file, body, seen) =>
+    saveNote(root(), text(subject), text(file), text(body), text(seen)),
+  )
   handleSync('notes:rename', (subject, file, title) => renameNote(root(), text(subject), text(file), text(title)))
 
   handleSync('notes:move', (subject, file, target) => moveNote(root(), text(subject), text(file), text(target)))
@@ -197,6 +275,7 @@ function start(): void {
 
   guard(session.defaultSession)
   protocol.handle(APP_SCHEME, serveApp)
+  if (settings.folder) watchFolder(settings.folder)
   mainWindow = createMainWindow(settings, save)
 }
 

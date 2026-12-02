@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -14,6 +14,7 @@ let args: string[]
 let app: ElectronApplication
 let page: Page
 let notesFolder: string
+let otherFolder: string | undefined
 
 test.beforeAll(async () => {
   userData = await mkdtemp(join(tmpdir(), 'learnit-e2e-'))
@@ -25,7 +26,9 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await app?.close()
-  for (const folder of [userData, notesFolder]) await rm(folder, { recursive: true, force: true, maxRetries: 5 })
+  for (const folder of [userData, notesFolder, otherFolder]) {
+    if (folder) await rm(folder, { recursive: true, force: true, maxRetries: 5 })
+  }
 })
 
 const windowCount = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
@@ -160,7 +163,120 @@ test('trocar a pasta das Notas não move nem copia nada', async () => {
   await expect(page.getByRole('button', { name: 'Sagas', exact: true })).toHaveCount(0)
   expect(await readdir(other)).toEqual([])
   expect(await readdir(notesFolder)).toEqual(['Sagas'])
-  await rm(other, { recursive: true, force: true })
+  otherFolder = other
+})
+
+// Spec, seção 3: mudanças e falhas do disco. Os testes abaixo usam a pasta da suíte e, no fim, a raiz some.
+const fileOf = (subject: string, file: string) => join(notesFolder, subject, file)
+
+// A suíte anterior deixa a pasta de teste; esta volta a ela pelo mesmo caminho da interface.
+const useNotesFolder = async () => {
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, notesFolder)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await inDialog('Choose another folder').click()
+  await expect(page.getByRole('button', { name: 'Sagas', exact: true })).toBeVisible()
+}
+const notesOf = async (subject: string) => (await filesIn(subject)).filter((name) => name.endsWith('.md'))
+
+test('mudança por fora: sem pendência, a Nota aberta recarrega em silêncio', async () => {
+  await useNotesFolder()
+  await addSubject('Externo')
+  await newNote('texto')
+  await expect.poll(() => notesOf('Externo')).toHaveLength(1)
+  const [file] = await notesOf('Externo')
+  await page.waitForTimeout(1500)
+  await writeFile(fileOf('Externo', file!), '---\ncreated: 2026-01-01T10:00:00Z\n---\n\nescrito lá fora')
+  await expect(page.getByRole('textbox', { name: 'Note text' })).toHaveValue('escrito lá fora')
+  await expect(page.getByRole('status')).toHaveCount(0)
+})
+
+test('mudança por fora com texto pendente: o texto vira `(conflict)` e a pessoa é avisada', async () => {
+  await page.getByRole('textbox', { name: 'Note text' }).fill('meu texto')
+  const [file] = await notesOf('Externo')
+  await writeFile(fileOf('Externo', file!), '---\ncreated: 2026-01-01T10:00:00Z\n---\n\nde fora')
+  await expect(page.getByRole('status')).toContainText('(conflict).md')
+  await expect(page.getByRole('textbox', { name: 'Note text' })).toHaveValue('meu texto')
+  await expect.poll(() => notesOf('Externo')).toHaveLength(2)
+  expect(await readFile(fileOf('Externo', file!), 'utf8')).toContain('de fora')
+})
+
+test('Nota aberta apagada por fora, sem pendência, some da lista e fecha', async () => {
+  // A aberta agora é a de conflito: é ela que sai, e a original continua na lista.
+  const [conflict] = (await notesOf('Externo')).filter((name) => name.includes('(conflict)'))
+  await page.waitForTimeout(1500)
+  await rm(fileOf('Externo', conflict!))
+  await expect(page.getByRole('textbox', { name: 'Note text' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /conflict/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^\d{4}-/ })).toHaveCount(1)
+})
+
+test('Nota ilegível aparece com o motivo, não abre para editar e aceita renomear', async () => {
+  const bytes = Buffer.from([0x61, 0xff, 0xfe])
+  await writeFile(fileOf('Externo', 'ruim.md'), bytes)
+  await expect(page.getByRole('button', { name: /ruim/ })).toContainText('not UTF-8')
+  await page.getByRole('button', { name: /ruim/ }).click()
+  await expect(page.getByRole('alert')).toContainText("Can't open this note")
+  await expect(page.getByRole('textbox', { name: 'Note text' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+
+  await app.evaluate(({ shell }) => {
+    ;(globalThis as { revealed?: string[] }).revealed = []
+    shell.showItemInFolder = (path) => (globalThis as { revealed?: string[] }).revealed?.push(path)
+  })
+  await page.getByRole('button', { name: 'Show in Explorer' }).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as { revealed?: string[] }).revealed?.at(-1))).toContain('ruim.md')
+
+  const title = page.getByRole('textbox', { name: 'Title' })
+  await title.fill('ruim2')
+  await title.press('Enter')
+  await expect.poll(() => notesOf('Externo')).toContain('ruim2.md')
+  expect(await readFile(fileOf('Externo', 'ruim2.md'))).toEqual(bytes)
+  await rm(fileOf('Externo', 'ruim2.md'))
+})
+
+test('falha ao salvar: aviso, "Copy text", novas tentativas e pergunta ao fechar', async () => {
+  await newNote()
+  const title = await page.getByRole('textbox', { name: 'Title' }).inputValue()
+  // No Windows, a troca do arquivo falha enquanto outro processo o tem aberto sem permissão de apagar.
+  const busy = await open(fileOf('Externo', `${title}.md`), 'r')
+  try {
+    await page.getByRole('textbox', { name: 'Note text' }).fill('texto que não entrou')
+    await expect(page.getByRole('alert')).toContainText('Not saved.')
+    await expect(page.getByRole('button', { name: 'Copy text' })).toBeVisible()
+
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close())
+    await expect(page.getByRole('dialog')).toContainText('Close with text not saved?')
+    await inDialog('Keep open').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  } finally {
+    await busy.close()
+  }
+  // Nova tentativa automática, sem clicar.
+  await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 10_000 })
+  expect(await readFile(fileOf('Externo', `${title}.md`), 'utf8')).toContain('texto que não entrou')
+})
+
+test('pasta raiz indisponível: tela com o caminho, sem recriar, e "Try again" volta', async () => {
+  // A pasta não pode ser apagada com o app aberto (o watcher a segura no Windows); a configuração, lida na abertura, aponta para outra.
+  const gone = join(userData, 'sumida')
+  const settingsFile = join(userData, 'settings.json')
+  await app.close()
+  await writeFile(settingsFile, JSON.stringify({ ...JSON.parse(await readFile(settingsFile, 'utf8')), folder: gone }))
+  app = await electron.launch({ executablePath, args })
+  page = await app.firstWindow()
+
+  const heading = page.getByRole('heading', { name: "Your notes folder isn't available" })
+  await expect(heading).toBeVisible()
+  await expect(page.locator('main.first-use code')).toHaveText(gone)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(heading).toBeVisible()
+  await expect(readdir(gone)).rejects.toThrow()
+
+  await mkdir(gone)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('navigation', { name: 'Subjects' })).toBeVisible()
 })
 
 test('uma segunda instância encerra sem abrir outra janela', async () => {

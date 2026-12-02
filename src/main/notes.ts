@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import type { NoteInfo } from '../shared/api'
+import type { NoteInfo, SaveOutcome } from '../shared/api'
 
 const MAX_BYTES = 1024 * 1024
 const MAX_NAME = 120
@@ -57,7 +57,7 @@ function subjectPath(root: string, subject: string): string {
   return join(root, subject)
 }
 
-function notePath(root: string, subject: string, file: string): string {
+export function notePath(root: string, subject: string, file: string): string {
   if (!plain(file) || !/\.md$/i.test(file)) throw new Error('Invalid note')
   return join(subjectPath(root, subject), file)
 }
@@ -135,14 +135,36 @@ export function renameSubject(root: string, subject: string, typed: string): str
   return next
 }
 
+// Erro de leitura sem mensagem própria (arquivo travado, só na nuvem) vira um motivo genérico.
+const reason = (error: unknown) =>
+  (error as NodeJS.ErrnoException).code
+    ? `Couldn't read this note (${(error as NodeJS.ErrnoException).code}).`
+    : (error as Error).message
+
 function noteInfo(path: string, file: string): NoteInfo {
   let created: Date | undefined
+  let unreadable: string | undefined
   try {
     created = split(readText(path)).created
-  } catch {
-    // Ilegível continua na lista, com a data do arquivo.
+  } catch (error) {
+    // Ilegível continua na lista, com a data do arquivo e o motivo; nunca é alterada.
+    unreadable = reason(error)
   }
-  return { file, title: file.slice(0, -3), created: (created ?? statSync(path).mtime).toISOString() }
+  return {
+    file,
+    title: file.slice(0, -3),
+    created: (created ?? statSync(path).mtime).toISOString(),
+    ...(unreadable && { unreadable }),
+  }
+}
+
+/** A pasta raiz existe? Nunca a cria. */
+export function folderExists(root: string): boolean {
+  try {
+    return statSync(root).isDirectory()
+  } catch {
+    return false
+  }
 }
 
 export function listNotes(root: string, subject: string): NoteInfo[] {
@@ -161,14 +183,42 @@ export function createNote(root: string, subject: string, now = new Date()): Not
   return noteInfo(join(dir, file), file)
 }
 
+/**
+ * Texto que a Nota aberta não pode gravar (mudou por fora, ou sumiu): vai para `<título> (conflict).md`.
+ * Recria a pasta do Assunto se ela sumiu; a pasta raiz nunca é recriada.
+ */
+export function saveConflict(root: string, subject: string, title: string, created: string, body: string): string {
+  const dir = subjectPath(root, subject)
+  try {
+    mkdirSync(dir)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+  }
+  const name = safeName(title)
+  if (!name) throw new Error('Invalid note')
+  const content = `---\ncreated: ${created}\n---\n\n${body}`
+  return claim(dir, `${name} (conflict)`, '.md', (path) => writeFileSync(path, content, { flag: 'wx' }))
+}
+
 export function readNote(root: string, subject: string, file: string): string {
   return split(readText(notePath(root, subject, file))).body.replace(/\r\n/g, '\n')
 }
 
-/** Gravação atômica; o cabeçalho que está no disco é mantido como veio. */
-export function saveNote(root: string, subject: string, file: string, body: string): void {
+/**
+ * Gravação atômica; o cabeçalho que está no disco é mantido como veio.
+ * `seen` é o texto que o app viu por último: se o disco tem outro, nada é gravado (`changed`); sumida, `gone`.
+ */
+export function saveNote(root: string, subject: string, file: string, body: string, seen?: string): SaveOutcome {
   const path = notePath(root, subject, file)
-  const current = readText(path)
+  let current: string
+  try {
+    current = readText(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'gone'
+    throw error
+  }
+  const normal = (text: string) => text.replace(/\r\n/g, '\n')
+  if (seen !== undefined && normal(split(current).body) !== normal(seen)) return 'changed'
   let { header } = split(current)
   const eol = current.includes('\r\n') ? '\r\n' : '\n'
   if (header.endsWith('---')) header += eol + eol
@@ -187,6 +237,7 @@ export function saveNote(root: string, subject: string, file: string, body: stri
   } finally {
     rmSync(temp, { force: true })
   }
+  return 'saved'
 }
 
 /** Devolve o nome do arquivo depois da troca; título vazio mantém o atual. */

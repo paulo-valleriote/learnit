@@ -5,13 +5,20 @@ export interface NoteInfo {
   title: string
   /** ISO 8601 */
   created: string
+  /** Motivo de a Nota não abrir; ausente se abre. */
+  unreadable?: string
 }
 
 export interface FolderState {
   /** Ausente no primeiro uso. */
   folder?: string
   suggested: string
+  /** A pasta raiz sumiu: a interface mostra a tela de pasta indisponível. */
+  missing?: boolean
 }
+
+/** `changed`: o arquivo mudou por fora desde o último texto visto; `gone`: sumiu. Nada é gravado nesses casos. */
+export type SaveOutcome = 'saved' | 'changed' | 'gone'
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -29,8 +36,18 @@ export interface Api {
   listNotes(subject: string): Promise<NoteInfo[]>
   createNote(subject: string): Promise<NoteInfo>
   readNote(subject: string, file: string): Promise<string>
+  /** Grava o texto da Nota aberta como `<título> (conflict).md`; devolve o nome. */
+  conflictNote(subject: string, title: string, created: string, body: string): Promise<string>
+  /** Mostra a Nota no Explorer. */
+  revealNote(subject: string, file: string): Promise<void>
+  copyText(text: string): Promise<void>
+  /** Avisa quando a pasta raiz muda ou some; `missing` diz se sumiu. */
+  onFolderChange(listener: (missing: boolean) => void): () => void
+  /** A janela vai fechar: a interface confere se há texto não salvo. */
+  onClosing(listener: () => void): () => void
+  closeWindow(): Promise<void>
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
-  saveNote(subject: string, file: string, body: string): Result<void>
+  saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>
   renameNote(subject: string, file: string, title: string): Result<string>
   moveNote(subject: string, file: string, target: string): Result<string>
   /** Apaga a Nota recém-criada que continua sem texto; `false` se havia algo nela. */

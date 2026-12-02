@@ -12,13 +12,28 @@ const api: Api = {
   listNotes: (subject) => ipcRenderer.invoke('notes:list', subject),
   createNote: (subject) => ipcRenderer.invoke('notes:create', subject),
   readNote: (subject, file) => ipcRenderer.invoke('notes:read', subject, file),
-  saveNote: (subject, file, body) => ipcRenderer.sendSync('notes:save', subject, file, body),
+  saveNote: (subject, file, body, seen) => ipcRenderer.sendSync('notes:save', subject, file, body, seen),
   renameNote: (subject, file, title) => ipcRenderer.sendSync('notes:rename', subject, file, title),
   moveNote: (subject, file, target) => ipcRenderer.sendSync('notes:move', subject, file, target),
   discardNote: (subject, file) => ipcRenderer.sendSync('notes:discard', subject, file),
   renameSubject: (subject, name) => ipcRenderer.sendSync('subjects:rename', subject, name),
   deleteNote: (subject, file) => ipcRenderer.invoke('notes:delete', subject, file),
   deleteSubject: (subject) => ipcRenderer.invoke('subjects:delete', subject),
+  conflictNote: (subject, title, created, body) =>
+    ipcRenderer.invoke('notes:conflict', subject, title, created, body),
+  revealNote: (subject, file) => ipcRenderer.invoke('notes:reveal', subject, file),
+  copyText: (text) => ipcRenderer.invoke('text:copy', text),
+  onFolderChange: (listener) => {
+    const on = (_: unknown, missing: boolean) => listener(missing)
+    ipcRenderer.on('folder:changed', on)
+    return () => void ipcRenderer.off('folder:changed', on)
+  },
+  onClosing: (listener) => {
+    const on = () => listener()
+    ipcRenderer.on('window:closing', on)
+    return () => void ipcRenderer.off('window:closing', on)
+  },
+  closeWindow: () => ipcRenderer.invoke('window:close'),
 }
 
 contextBridge.exposeInMainWorld('learnit', api)
