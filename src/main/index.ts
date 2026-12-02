@@ -107,7 +107,7 @@ function start(): void {
   })
 
   const fromApp = (event: IpcMainInvokeEvent) => {
-    if (!isAppUrl(event.senderFrame?.url ?? '')) throw new Error('IPC de origem desconhecida')
+    if (!isAppUrl(event.senderFrame?.url ?? '')) throw new Error('IPC from unknown origin')
   }
   ipcMain.handle('theme:get', (event) => {
     fromApp(event)
@@ -115,7 +115,7 @@ function start(): void {
   })
   ipcMain.handle('theme:set', (event, theme: unknown) => {
     fromApp(event)
-    if (!isTheme(theme)) throw new Error('Tema inválido')
+    if (!isTheme(theme)) throw new Error('Invalid theme')
     settings.theme = theme
     nativeTheme.themeSource = theme
     save()
