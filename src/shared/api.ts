@@ -7,7 +7,6 @@ export interface NoteInfo {
   created: string
 }
 
-/** O que a interface pode pedir ao processo principal. */
 export interface FolderState {
   /** Ausente no primeiro uso. */
   folder?: string
@@ -16,6 +15,7 @@ export interface FolderState {
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
+/** O que a interface pode pedir ao processo principal. */
 export interface Api {
   getTheme(): Promise<Theme>
   setTheme(theme: Theme): Promise<void>

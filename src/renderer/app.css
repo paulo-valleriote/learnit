@@ -65,7 +65,7 @@ button:hover { background: color-mix(in srgb, var(--tinta) 8%, var(--elevado)); 
 .heading { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; }
 .heading h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heading button { flex: none; white-space: nowrap; }
-ul { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 2px; list-style: none; }
+ul { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 4px; list-style: none; }
 
 input {
   width: 100%;
