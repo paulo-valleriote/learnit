@@ -305,6 +305,7 @@ export function Library({
         id="notes-drawer"
         className={drawers.notes ? 'notes drawer' : 'notes'}
         popover={drawers.notes ? 'auto' : undefined}
+        onToggle={(event) => event.newState === 'closed' && setRenaming(false)}
         aria-label="Notes"
       >
         <div className="heading">

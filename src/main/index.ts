@@ -204,7 +204,8 @@ function start(): void {
     platform: process.platform,
     arch: process.arch,
   })
-  process.on('uncaughtException', (error) => log.write('uncaught', { code: errorCode(error) }))
+  // Monitor: registra sem suprimir o comportamento padrão, que fecha o processo principal.
+  process.on('uncaughtExceptionMonitor', (error) => log.write('uncaught', { code: errorCode(error) }))
   process.on('unhandledRejection', (reason) => log.write('unhandled', { code: errorCode(reason) }))
 
   const fromApp = (event: IpcMainEvent | IpcMainInvokeEvent) => {
