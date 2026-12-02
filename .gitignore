@@ -8,3 +8,7 @@
 .impeccable/
 
 __pycache__/
+
+# Build do motor
+.build/
+dist/

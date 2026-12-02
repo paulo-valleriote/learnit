@@ -1,0 +1,2 @@
+# O hash do patch é conferido no build: sem conversão de fim de linha.
+engine/*.patch -text

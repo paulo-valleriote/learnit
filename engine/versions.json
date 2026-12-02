@@ -1,0 +1,21 @@
+{
+  "whisper": {
+    "version": "1.9.6",
+    "url": "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.6.tar.gz",
+    "sha256": "7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445"
+  },
+  "patch": {
+    "file": "whisper-server.patch",
+    "sha256": "d1dc87ce5bb78fb03b925dfef2ed0097faca100cfa8011f9fd9f4dbab842ca12"
+  },
+  "vulkanSdk": {
+    "version": "1.4.363.0",
+    "url": "https://sdk.lunarg.com/sdk/download/1.4.363.0/windows/vulkansdk-windows-X64-1.4.363.0.exe",
+    "sha256": "94a82d378f7a5e3e54c9db7d2fb7016af136e14ac0a18dbf0f2f67a36352d141"
+  },
+  "cmake": {
+    "version": "3.31.8",
+    "url": "https://github.com/Kitware/CMake/releases/download/v3.31.8/cmake-3.31.8-windows-x86_64.zip",
+    "sha256": "81aa9964dbabd71fe02e7ec50472fd3ad56138c49944515ece9001efbff8d719"
+  }
+}
