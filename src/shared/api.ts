@@ -48,6 +48,8 @@ export interface Api {
   /** A janela vai fechar: a interface confere se há texto não salvo. */
   onClosing(listener: () => void): () => void
   closeWindow(): Promise<void>
+  /** Abre a pasta de diagnóstico no Explorer. */
+  openLogsFolder(): Promise<void>
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>
   renameNote(subject: string, file: string, title: string): Result<string>

@@ -206,6 +206,11 @@ dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
 .folder code { overflow-wrap: anywhere; user-select: text; }
 .folder p { margin: 4px 0 8px; color: var(--fraco); }
 .folder [role='alert'] { margin: 8px 0 0; color: var(--perigo); }
+.privacy { margin-bottom: 24px; }
+.privacy h2 { padding: 0 0 4px; color: inherit; }
+.privacy p { margin: 4px 0 0; color: var(--fraco); }
+.logs { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 24px; }
+.logs [role='alert'] { margin: 8px 0 0; color: var(--perigo); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -214,3 +219,28 @@ dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
 /* Spec, seção 3: falha ao salvar fica à vista até o texto entrar no disco. */
 .unsaved { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
 .unsaved p { margin: 0; color: var(--perigo); }
+
+/* Spec, seção 4: Assuntos e Notas são colunas, ou gavetas abaixo de 900 e 720 px. */
+@media (min-width: 720px) and (max-width: 899px) {
+  .notes:not(.drawer) { width: 256px; }
+}
+
+.drawer-tools { display: flex; flex: none; gap: 4px; padding: 4px 8px 0; }
+
+/* Gaveta: popover fixo sob a barra de título. Só aparece aberta. */
+[popover].drawer {
+  inset: 36px auto 0 0;
+  width: 268px;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-right: 1px solid var(--linha);
+  border-radius: 0 var(--raio-g) var(--raio-g) 0;
+  background: var(--coluna);
+  color: inherit;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+.subjects.drawer { width: 200px; background: var(--base); }
+.drawer:not(:popover-open) { display: none; }

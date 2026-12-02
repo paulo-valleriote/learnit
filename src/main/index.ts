@@ -51,6 +51,7 @@ import {
 import { openWebLink } from './links'
 import { loadSettings, saveSettings, type Settings } from './settings'
 import { claimSingleInstance } from './single-instance'
+import { createLog, errorCode } from './log'
 import { initialWindow } from './window-bounds'
 
 const MIME: Record<string, string> = {
@@ -67,6 +68,8 @@ let mainWindow: BrowserWindow | undefined
 let closing = false
 let watcher: FSWatcher | undefined
 let poll: NodeJS.Timeout | undefined
+// Criado ao iniciar, quando o caminho de dados já existe.
+let log: ReturnType<typeof createLog>
 
 async function serveApp(request: Request): Promise<Response> {
   const file = resolveAsset(join(appRoot, 'out/renderer'), request.url)
@@ -123,10 +126,14 @@ function createMainWindow(settings: Settings, save: () => void): BrowserWindow {
   })
   window.on('closed', () => (mainWindow = undefined))
   // Renderer caído: não há como salvar o que estava na tela; a janela fecha em vez de ficar presa.
-  window.webContents.on('render-process-gone', () => window.destroy())
+  window.webContents.on('render-process-gone', (_, details) => {
+    log.write('render-gone', { reason: details.reason, exitCode: details.exitCode })
+    window.destroy()
+  })
   // Renderer travado não responde ao pedido de fechar: a pessoa escolhe esperar ou fechar.
   let asking = false
   window.on('unresponsive', () => {
+    log.write('unresponsive')
     if (asking) return
     asking = true
     void dialog
@@ -188,6 +195,18 @@ function start(): void {
     mainWindow?.setBackgroundColor(titleBar().color)
   })
 
+  log = createLog({ dir: app.getPath('logs') })
+  log.write('app-start', {
+    app: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    platform: process.platform,
+    arch: process.arch,
+  })
+  process.on('uncaughtException', (error) => log.write('uncaught', { code: errorCode(error) }))
+  process.on('unhandledRejection', (reason) => log.write('unhandled', { code: errorCode(reason) }))
+
   const fromApp = (event: IpcMainEvent | IpcMainInvokeEvent) => {
     if (!isAppUrl(event.senderFrame?.url ?? '')) throw new Error('IPC from unknown origin')
   }
@@ -197,9 +216,14 @@ function start(): void {
     return value
   }
   const handle = (channel: string, run: (...args: unknown[]) => unknown) =>
-    ipcMain.handle(channel, (event, ...args) => {
+    ipcMain.handle(channel, async (event, ...args) => {
       fromApp(event)
-      return run(...args)
+      try {
+        return await run(...args)
+      } catch (error) {
+        log.write('ipc-failed', { code: errorCode(error) })
+        throw error
+      }
     })
   const handleSync = (channel: string, run: (...args: unknown[]) => unknown) =>
     ipcMain.on(channel, (event, ...args) => {
@@ -208,6 +232,7 @@ function start(): void {
         fromApp(event)
         result = { ok: true, value: run(...args) }
       } catch (error) {
+        log.write('ipc-failed', { code: errorCode(error) })
         result = { ok: false, error: (error as Error).message }
       }
       event.returnValue = result
@@ -259,6 +284,12 @@ function start(): void {
   handle('notes:reveal', (subject, file) => shell.showItemInFolder(notePath(root(), text(subject), text(file))))
   handle('text:copy', (value) => clipboard.writeText(text(value)))
   handle('link:open', (url) => openWebLink(url, (link) => shell.openExternal(link)))
+  // A pasta é sempre a do app; a interface não escolhe caminho.
+  handle('logs:open', async () => {
+    mkdirSync(app.getPath('logs'), { recursive: true })
+    const error = await shell.openPath(app.getPath('logs'))
+    if (error) throw new Error(error)
+  })
   handle('window:close', () => {
     closing = true
     mainWindow?.close()

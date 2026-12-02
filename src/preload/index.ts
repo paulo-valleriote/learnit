@@ -35,6 +35,7 @@ const api: Api = {
     return () => void ipcRenderer.off('window:closing', on)
   },
   closeWindow: () => ipcRenderer.invoke('window:close'),
+  openLogsFolder: () => ipcRenderer.invoke('logs:open'),
 }
 
 contextBridge.exposeInMainWorld('learnit', api)
