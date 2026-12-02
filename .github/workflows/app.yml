@@ -1,0 +1,60 @@
+name: App
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - run: npm ci
+
+      # O Electron baixa o binário à parte.
+      - run: node node_modules/electron/install.js
+
+      - run: npm run typecheck
+
+      - name: Unidade e integração
+        run: npm test
+
+      - name: Gerar o instalador
+        run: npm run package
+
+      - name: Playwright
+        run: npx playwright test
+
+      - name: Instalar em silêncio e abrir o app instalado
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem release/learnit-setup-*.exe)
+          if ($setup.Count -ne 1) { throw "esperava um instalador, achei $($setup.Count)" }
+          $p = Start-Process $setup[0].FullName -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "instalador saiu com $($p.ExitCode)" }
+          # Por usuário: tem de estar dentro de %LOCALAPPDATA%.
+          $exe = @(Get-ChildItem "$env:LOCALAPPDATA\Programs\*\learn it.exe")
+          if ($exe.Count -ne 1) { throw "app não encontrado em $env:LOCALAPPDATA\Programs" }
+          $env:LEARNIT_EXE = $exe[0].FullName
+          npx playwright test
+          if ($LASTEXITCODE -ne 0) { throw "o app instalado falhou no Playwright" }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: release/learnit-setup-*.exe
+          if-no-files-found: error
