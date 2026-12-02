@@ -1,5 +1,5 @@
 diff --git a/examples/server/httplib.h b/examples/server/httplib.h
-index 200d425..c836118 100644
+index 200d425..b406320 100644
 --- a/examples/server/httplib.h
 +++ b/examples/server/httplib.h
 @@ -998,6 +998,9 @@ public:
@@ -76,8 +76,8 @@ index 200d425..c836118 100644
 -      !detail::read_headers(strm, req.headers)) {
 +  auto parsed = parse_request_line(line_reader.ptr(), req);
 +  if (parsed && request_gate_ && !request_gate_(req)) {
-+    // learnit: consome os cabecalhos sem guardar, para que fechar o socket
-+    // nao descarte a resposta.
++    // learnit: consome ate 100 cabecalhos sem guardar. Assim, em um pedido sem
++    // corpo, fechar o socket nao descarta a resposta.
 +    for (auto i = 0; i < 100; i++) {
 +      if (!line_reader.getline() || strcmp(line_reader.ptr(), "\r\n") == 0) {
 +        break;
@@ -92,10 +92,23 @@ index 200d425..c836118 100644
      return write_response(strm, close_connection, req, res);
    }
 diff --git a/examples/server/server.cpp b/examples/server/server.cpp
-index 9ef0205..4324929 100644
+index 9ef0205..c33909b 100644
 --- a/examples/server/server.cpp
 +++ b/examples/server/server.cpp
-@@ -740,9 +740,16 @@ int main(int argc, char ** argv) {
+@@ -656,6 +656,12 @@ int main(int argc, char ** argv) {
+         return 1;
+     }
+ 
++    // learnit: recusa antes de carregar o modelo
++    if (sparams.request_path.empty()) {
++        fprintf(stderr, "error: --request-path is required\n");
++        return 1;
++    }
++
+     if (params.language != "auto" && whisper_lang_id(params.language.c_str()) == -1) {
+         fprintf(stderr, "error: unknown language '%s'\n", params.language.c_str());
+         whisper_print_usage(argc, argv, params, sparams);
+@@ -740,9 +746,12 @@ int main(int argc, char ** argv) {
      state.store(SERVER_STATE_READY);
  
  
@@ -103,10 +116,6 @@ index 9ef0205..4324929 100644
 -                             {"Access-Control-Allow-Origin", "*"},
 -                             {"Access-Control-Allow-Headers", "content-type, authorization"}});
 +    // learnit: sem CORS; so atende quem conhece o segredo de --request-path
-+    if (sparams.request_path.empty()) {
-+        fprintf(stderr, "error: --request-path is required\n");
-+        return 1;
-+    }
 +    svr->set_default_headers({{"Server", "whisper.cpp"}});
 +    svr->set_request_gate([prefix = sparams.request_path + "/"](const Request &req) {
 +        return req.path.compare(0, prefix.size(), prefix) == 0;
@@ -115,7 +124,7 @@ index 9ef0205..4324929 100644
  
      std::string const default_content = R"(
      <html>
-@@ -784,13 +791,6 @@ int main(int argc, char ** argv) {
+@@ -784,13 +793,6 @@ int main(int argc, char ** argv) {
      -F response_format="json"
          </pre>
  
@@ -129,7 +138,7 @@ index 9ef0205..4324929 100644
          <div>
              <h2>Try it out</h2>
              <form action=")" + sparams.request_path + sparams.inference_path + R"(" method="POST" enctype="multipart/form-data">
-@@ -1183,49 +1183,6 @@ int main(int argc, char ** argv) {
+@@ -1183,49 +1185,6 @@ int main(int argc, char ** argv) {
                              "application/json");
          }
      });
@@ -179,7 +188,7 @@ index 9ef0205..4324929 100644
      svr->Get(sparams.request_path + "/health", [&](const Request &, Response &res){
          server_state current_state = state.load();
          if (current_state == SERVER_STATE_READY) {
-@@ -1254,7 +1211,7 @@ int main(int argc, char ** argv) {
+@@ -1254,7 +1213,7 @@ int main(int argc, char ** argv) {
      svr->set_error_handler([](const Request &req, Response &res) {
          if (res.status == 400) {
              res.set_content("Invalid request", "text/plain");

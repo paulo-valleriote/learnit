@@ -6,7 +6,7 @@
   },
   "patch": {
     "file": "whisper-server.patch",
-    "sha256": "d1dc87ce5bb78fb03b925dfef2ed0097faca100cfa8011f9fd9f4dbab842ca12"
+    "sha256": "2ca28f7559e0a5808e27b5f56c3a165d2c41070dcc7a0e536edeb5f4a0a870f3"
   },
   "vulkanSdk": {
     "version": "1.4.363.0",
