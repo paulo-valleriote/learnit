@@ -1,0 +1,176 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createNote, createSubject, listNotes, listSubjects, readNote, renameNote, saveNote } from './notes'
+
+let root: string
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'learnit-notes-'))
+})
+
+const put = (path: string, content: string | Buffer) => writeFileSync(join(root, path), content)
+const get = (path: string) => readFileSync(join(root, path), 'utf8')
+const now = new Date(2026, 10, 30, 14, 32, 5)
+
+describe('Assuntos', () => {
+  it('é uma pasta da raiz, em ordem de nome, e vazio é válido', () => {
+    expect(createSubject(root, 'Saga')).toBe('Saga')
+    mkdirSync(join(root, 'álgebra'))
+    expect(listSubjects(root)).toEqual(['álgebra', 'Saga'])
+    expect(listNotes(root, 'Saga')).toEqual([])
+  })
+
+  it.each([
+    ['a\\b/c:d*e?f"g<h>i|j', 'a-b-c-d-e-f-g-h-i-j'],
+    ['  Redes.  ', 'Redes'],
+    ['.oculto', 'oculto'],
+    ['__init', 'init'],
+    ['con', 'con-'],
+    ['NUL.txt', 'NUL-.txt'],
+    ['linha\nquebrada', 'linha-quebrada'],
+  ])('troca o que não pode virar nome: %j', (typed, name) => {
+    expect(createSubject(root, typed)).toBe(name)
+    expect(listSubjects(root)).toEqual([name])
+  })
+
+  it.each(['', '   ', '..', '_'])('recusa nome sem nada aproveitável: %j', (typed) => {
+    expect(() => createSubject(root, typed)).toThrow()
+    expect(readdirSync(root)).toEqual([])
+  })
+
+  it('numera o repetido sem diferenciar maiúsculas, inclusive contra arquivos', () => {
+    createSubject(root, 'Saga')
+    expect(createSubject(root, 'saga')).toBe('saga (2)')
+    expect(createSubject(root, 'SAGA')).toBe('SAGA (3)')
+    put('Redes', 'um arquivo solto')
+    expect(createSubject(root, 'redes')).toBe('redes (2)')
+    expect(get('Redes')).toBe('um arquivo solto')
+  })
+
+  it('não recria a pasta raiz sumida', () => {
+    const gone = join(root, 'sumiu')
+    expect(() => createSubject(gone, 'Saga')).toThrow()
+    expect(() => listSubjects(gone)).toThrow()
+    expect(existsSync(gone)).toBe(false)
+  })
+})
+
+describe('Notas', () => {
+  beforeEach(() => {
+    createSubject(root, 'Saga')
+  })
+
+  it('nasce com a data e hora no nome e só `created` no frontmatter', () => {
+    const note = createNote(root, 'Saga', now)
+    expect(note.file).toBe('2026-11-30 14.32.md')
+    expect(note.title).toBe('2026-11-30 14.32')
+    expect(get('Saga/2026-11-30 14.32.md')).toMatch(/^---\ncreated: 2026-11-30T14:32:05[+-]\d\d:\d\d\n---\n\n$/)
+    expect(new Date(note.created).getTime()).toBe(now.getTime())
+    expect(readNote(root, 'Saga', note.file)).toBe('')
+    expect(createNote(root, 'Saga', now).file).toBe('2026-11-30 14.32 (2).md')
+  })
+
+  it('lista da mais nova para a mais antiga por `created`, não pela edição', () => {
+    put('Saga/velha.md', '---\ncreated: 2026-01-01T10:00:00-03:00\n---\n\nx')
+    put('Saga/nova.md', '---\ncreated: "2026-05-01T10:00:00-03:00"\n---\n\ny')
+    put('Saga/sem.md', 'sem frontmatter')
+    const march = new Date('2026-03-01T00:00:00Z')
+    utimesSync(join(root, 'Saga/sem.md'), march, march)
+    saveNote(root, 'Saga', 'velha.md', 'editada agora')
+    expect(listNotes(root, 'Saga').map((note) => note.title)).toEqual(['nova', 'sem', 'velha'])
+  })
+
+  it('salva o texto preservando campos desconhecidos, links e imagens', () => {
+    const header = '---\ncreated: 2026-01-01T10:00:00-03:00\ntags:\n  - a\nautor: eu\n---\n\n'
+    put('Saga/n.md', `${header}![img](x.png) [l](http://a)`)
+    expect(readNote(root, 'Saga', 'n.md')).toBe('![img](x.png) [l](http://a)')
+    saveNote(root, 'Saga', 'n.md', 'novo\ntexto')
+    expect(get('Saga/n.md')).toBe(`${header}novo\ntexto`)
+    expect(readdirSync(join(root, 'Saga'))).toEqual(['n.md'])
+  })
+
+  it('mantém BOM e CRLF de um arquivo feito por fora', () => {
+    put('Saga/n.md', '\uFEFF---\r\ncreated: 2026-01-01T10:00:00Z\r\n---\r\n\r\num\r\ndois')
+    expect(readNote(root, 'Saga', 'n.md')).toBe('um\ndois')
+    saveNote(root, 'Saga', 'n.md', 'um\ntrês')
+    expect(get('Saga/n.md')).toBe('\uFEFF---\r\ncreated: 2026-01-01T10:00:00Z\r\n---\r\n\r\num\r\ntrês')
+  })
+
+  it.each(['só texto', '---\nsem fim', '---\numa frase solta\n---\nresto'])(
+    'abre inteiro, sem escrever, o que não tem frontmatter válido: %j',
+    (content) => {
+      put('Saga/n.md', content)
+      const before = listNotes(root, 'Saga')
+      expect(readNote(root, 'Saga', 'n.md')).toBe(content)
+      expect(listNotes(root, 'Saga')).toEqual(before)
+      expect(get('Saga/n.md')).toBe(content)
+    },
+  )
+
+  it.each([
+    ['não é UTF-8', Buffer.from([0x61, 0xff, 0xfe])],
+    ['passa de 1 MB', Buffer.alloc(1024 * 1024 + 1, 'a')],
+  ])('não abre nem altera a Nota que %s', (_, content) => {
+    put('Saga/n.md', content)
+    expect(listNotes(root, 'Saga').map((note) => note.title)).toEqual(['n'])
+    expect(() => readNote(root, 'Saga', 'n.md')).toThrow()
+    expect(() => saveNote(root, 'Saga', 'n.md', 'x')).toThrow()
+    expect(readFileSync(join(root, 'Saga/n.md')).equals(content)).toBe(true)
+  })
+
+  it('salvar não recria uma Nota que não existe mais', () => {
+    expect(() => saveNote(root, 'Saga', 'sumida.md', 'x')).toThrow()
+    expect(readdirSync(join(root, 'Saga'))).toEqual([])
+  })
+
+  it('o título renomeia o arquivo sem sobrescrever outro', () => {
+    put('Saga/Outra.md', 'da outra')
+    put('Saga/a.md', 'da a')
+    expect(renameNote(root, 'Saga', 'a.md', 'outra')).toBe('outra (2).md')
+    expect(get('Saga/Outra.md')).toBe('da outra')
+    expect(get('Saga/outra (2).md')).toBe('da a')
+    expect(readdirSync(join(root, 'Saga')).sort()).toEqual(['Outra.md', 'outra (2).md'])
+  })
+
+  it('renomeia mudando só maiúsculas e troca os caracteres proibidos', () => {
+    put('Saga/a.md', 'x')
+    expect(renameNote(root, 'Saga', 'a.md', 'A')).toBe('A.md')
+    expect(readdirSync(join(root, 'Saga'))).toEqual(['A.md'])
+    expect(renameNote(root, 'Saga', 'A.md', 'E/S: 1?')).toBe('E-S- 1-.md')
+    expect(renameNote(root, 'Saga', 'E-S- 1-.md', '_rascunho')).toBe('_rascunho.md')
+  })
+
+  it('título vazio ou igual não muda nada', () => {
+    put('Saga/a.md', 'x')
+    expect(renameNote(root, 'Saga', 'a.md', '  ')).toBe('a.md')
+    expect(renameNote(root, 'Saga', 'a.md', 'a')).toBe('a.md')
+    expect(readdirSync(join(root, 'Saga'))).toEqual(['a.md'])
+  })
+})
+
+describe('o que fica de fora', () => {
+  it('ignora e não toca em pastas . e _, .md solto, subpastas e outros arquivos', () => {
+    for (const dir of ['.git', '_lixo', 'Saga', 'Saga/_generated', 'Saga/sub', 'Saga/pasta.md']) mkdirSync(join(root, dir))
+    const ignored = ['solto.md', '.git/a.md', '_lixo/a.md', 'Saga/_generated/Organized version.md', 'Saga/sub/b.md', 'Saga/foto.png', 'Saga/.oculto.md']
+    for (const path of ignored) put(path, path)
+
+    expect(listSubjects(root)).toEqual(['Saga'])
+    expect(listNotes(root, 'Saga')).toEqual([])
+    createNote(root, 'Saga', now)
+    for (const path of ignored) expect(get(path)).toBe(path)
+  })
+
+  it.each([
+    ['..', 'a.md'],
+    ['.git', 'a.md'],
+    ['Saga/sub', 'a.md'],
+    ['Saga', '../solto.md'],
+    ['Saga', 'sub\\b.md'],
+    ['Saga', 'foto.png'],
+  ])('recusa caminho fora de um Assunto: %j %j', (subject, file) => {
+    expect(() => readNote(root, subject, file)).toThrow('Invalid')
+    expect(() => saveNote(root, subject, file, 'x')).toThrow('Invalid')
+    expect(() => renameNote(root, subject, file, 'x')).toThrow('Invalid')
+  })
+})

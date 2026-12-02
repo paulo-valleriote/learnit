@@ -1,20 +1,24 @@
-import { Settings } from './Settings'
+import { useEffect, useState } from 'react'
+import type { FolderState } from '../shared/api'
+import { FirstUse } from './FirstUse'
+import { Library } from './Library'
 
-// Esqueleto das três colunas; o conteúdo chega com a fatia das Notas.
 export function App() {
+  const [state, setState] = useState<FolderState>()
+
+  useEffect(() => {
+    void window.learnit.getFolder().then(setState)
+  }, [])
+
   return (
     <>
       <header className="titlebar">learn it</header>
-      <div className="columns">
-        <nav className="subjects" aria-label="Subjects">
-          <h2>Subjects</h2>
-          <Settings />
-        </nav>
-        <section className="notes" aria-label="Notes">
-          <h2>Notes</h2>
-        </section>
-        <main className="sheet" />
-      </div>
+      {state &&
+        (state.folder ? (
+          <Library />
+        ) : (
+          <FirstUse suggested={state.suggested} onDone={(folder) => setState({ ...state, folder })} />
+        ))}
     </>
   )
 }

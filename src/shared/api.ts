@@ -1,7 +1,35 @@
 import type { Theme } from './theme'
 
+export interface NoteInfo {
+  file: string
+  title: string
+  /** ISO 8601 */
+  created: string
+}
+
 /** O que a interface pode pedir ao processo principal. */
+export interface FolderState {
+  /** Ausente no primeiro uso. */
+  folder?: string
+  suggested: string
+}
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
+
 export interface Api {
   getTheme(): Promise<Theme>
   setTheme(theme: Theme): Promise<void>
+  getFolder(): Promise<FolderState>
+  /** Abre o seletor do Windows; `undefined` se a pessoa desistir. */
+  chooseFolder(): Promise<string | undefined>
+  /** Passa a usar a última pasta escolhida, ou a sugerida. */
+  confirmFolder(): Promise<string>
+  listSubjects(): Promise<string[]>
+  createSubject(name: string): Promise<string>
+  listNotes(subject: string): Promise<NoteInfo[]>
+  createNote(subject: string): Promise<NoteInfo>
+  readNote(subject: string, file: string): Promise<string>
+  // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
+  saveNote(subject: string, file: string, body: string): Result<void>
+  renameNote(subject: string, file: string, title: string): Result<string>
 }
