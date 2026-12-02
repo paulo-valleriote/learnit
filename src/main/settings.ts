@@ -5,6 +5,8 @@ import type { SavedWindow } from './window-bounds'
 
 export interface Settings {
   theme: Theme
+  /** Pasta raiz das Notas; ausente até o primeiro uso. */
+  folder?: string
   window?: SavedWindow
 }
 
@@ -22,6 +24,7 @@ function parse(content: string): Settings | null {
   try {
     const value = JSON.parse(content) as Partial<Settings> | null
     if (!value || !isTheme(value.theme)) return null
+    if (value.folder !== undefined && typeof value.folder !== 'string') return null
     if (value.window !== undefined && !isSavedWindow(value.window)) return null
     return value as Settings
   } catch {

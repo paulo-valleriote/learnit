@@ -48,7 +48,7 @@ button:hover { background: color-mix(in srgb, var(--tinta) 8%, var(--elevado)); 
 
 .columns { display: flex; flex: 1; min-height: 0; }
 
-.subjects { display: flex; flex-direction: column; flex: none; width: 200px; padding: 4px 8px 8px; }
+.subjects { flex: none; width: 200px; padding: 4px 8px 8px; }
 
 .notes {
   flex: none;
@@ -59,9 +59,92 @@ button:hover { background: color-mix(in srgb, var(--tinta) 8%, var(--elevado)); 
   border-top-left-radius: var(--raio-g);
 }
 
-.sheet { flex: 1; min-width: 0; background: var(--folha); }
+.sheet { display: flex; flex-direction: column; flex: 1; min-width: 0; background: var(--folha); }
 
-.settings-button { display: flex; align-items: center; gap: 8px; margin-top: auto; border-color: transparent; background: none; }
+.subjects, .notes { display: flex; flex-direction: column; min-height: 0; }
+.heading { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; }
+.heading h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heading button { flex: none; white-space: nowrap; }
+ul { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 2px; list-style: none; }
+
+input {
+  width: 100%;
+  height: var(--controle);
+  padding: 0 8px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--elevado);
+  color: inherit;
+  font: inherit;
+}
+
+button.quiet, button.item { border-color: transparent; background: none; }
+button.quiet:hover, button.item:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); }
+button.primary { border-color: var(--acao); background: var(--acao); color: var(--acao-tinta); font-weight: 600; }
+button.primary:hover { background: var(--acao); filter: brightness(1.08); }
+
+button.item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  min-height: var(--controle);
+  padding: 4px 8px;
+  text-align: left;
+}
+button.item span, button.item { overflow-wrap: anywhere; }
+button.item small { color: var(--fraco); font-size: 12px; }
+button.item[aria-current='true'] { background: var(--sel); color: var(--sel-tinta); }
+button.item[aria-current='true'] small { color: inherit; }
+button.item[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--acao-texto);
+}
+
+/* A medida de 68ch é a do texto de leitura; título e texto dividem a mesma coluna. */
+.note {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  max-width: calc(68ch + 64px);
+  min-height: 0;
+  margin-inline: auto;
+  padding: 24px 32px 0;
+  font-size: 15px;
+}
+.note input.note-title, .note textarea { border: 0; background: none; padding: 0; color: inherit; }
+.note input.note-title { flex: none; height: auto; margin-bottom: 16px; font: 600 22px/1.25 var(--f-titulo); }
+.note textarea { flex: 1; resize: none; padding-bottom: 32px; font: 15px/1.65 var(--f-texto); }
+.note textarea:focus-visible { outline: none; }
+
+[role='alert'] { flex: none; margin-block: 0 12px; color: var(--perigo); }
+.sheet > [role='alert'] { padding: 16px 32px 0; }
+
+.first-use {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: var(--folha);
+  text-align: center;
+}
+.first-use p { margin: 0; color: var(--fraco); }
+.first-use code { overflow-wrap: anywhere; user-select: text; }
+.first-use .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.settings-button { display: flex; align-items: center; gap: 8px; flex: none; margin-top: auto; border-color: transparent; background: none; }
 
 /* Fluent UI System Icons como arquivos, pintados com a cor do texto. */
 .icon { width: 16px; height: 16px; flex: none; background: currentColor; mask: center / contain no-repeat; }
