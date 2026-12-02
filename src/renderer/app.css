@@ -1,0 +1,84 @@
+/* Formas, tipos e espaços da spec, seção 5. Espaços em múltiplos de 4 px. */
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  overflow: hidden;
+  background: var(--base);
+  color: var(--tinta);
+  font: 14px/1.45 var(--f-texto);
+  cursor: default;
+  user-select: none;
+}
+
+#root { display: flex; flex-direction: column; }
+
+h1, h2 { margin: 0; font-family: var(--f-titulo); line-height: 1.25; }
+h1 { font-size: 20px; }
+h2 { padding: 8px; font-size: 14px; color: var(--fraco); }
+code { font-family: var(--f-codigo); }
+
+::selection { background: var(--sel); color: var(--sel-tinta); }
+input, textarea, [contenteditable] { caret-color: var(--acao-texto); cursor: text; user-select: text; }
+* { scrollbar-width: thin; scrollbar-color: var(--borda) transparent; }
+:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; }
+
+button, select {
+  height: var(--controle);
+  padding: 0 12px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--elevado);
+  color: inherit;
+  font: inherit;
+}
+
+button:hover { background: color-mix(in srgb, var(--tinta) 8%, var(--elevado)); }
+
+.titlebar {
+  flex: none;
+  height: 36px;
+  padding: 0 16px;
+  font-size: 12px;
+  line-height: 36px;
+  white-space: nowrap;
+  app-region: drag;
+}
+
+.columns { display: flex; flex: 1; min-height: 0; }
+
+.subjects { display: flex; flex-direction: column; flex: none; width: 200px; padding: 4px 8px 8px; }
+
+.notes {
+  flex: none;
+  width: 268px;
+  padding: 4px 8px;
+  background: var(--coluna);
+  border-right: 1px solid var(--linha);
+  border-top-left-radius: var(--raio-g);
+}
+
+.sheet { flex: 1; min-width: 0; background: var(--folha); }
+
+.settings-button { display: flex; align-items: center; gap: 8px; margin-top: auto; border-color: transparent; background: none; }
+
+/* Fluent UI System Icons como arquivos, pintados com a cor do texto. */
+.icon { width: 16px; height: 16px; flex: none; background: currentColor; mask: center / contain no-repeat; }
+.icon-settings { mask-image: url('@fluentui/svg-icons/icons/settings_16_regular.svg'); }
+
+dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-g);
+  background: var(--elevado);
+  color: var(--tinta);
+}
+dialog::backdrop { background: rgb(0 0 0 / 40%); }
+dialog label { display: flex; align-items: center; justify-content: space-between; margin: 16px 0; }
+dialog form { display: flex; justify-content: flex-end; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

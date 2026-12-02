@@ -1,0 +1,37 @@
+{
+  "name": "learnit",
+  "productName": "learn it",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "npm run build:main && npm run build:preload && npm run build:renderer",
+    "build:main": "esbuild src/main/index.ts --bundle --platform=node --format=cjs --external:electron --outfile=out/main/index.js",
+    "build:preload": "esbuild src/preload/index.ts --bundle --platform=node --format=cjs --external:electron --outfile=out/preload/index.js",
+    "build:renderer": "vite build",
+    "start": "electron .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "win": "bash scripts/win.sh"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "45.6.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@fluentui/svg-icons": "1.1.347",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

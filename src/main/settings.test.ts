@@ -1,0 +1,38 @@
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { loadSettings, saveSettings } from './settings'
+
+describe('configurações em disco', () => {
+  let dir: string
+  let file: string
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'learnit-'))
+    file = join(dir, 'user data', 'settings.json')
+  })
+
+  it('começa nos padrões, com o tema seguindo o sistema', () => {
+    expect(loadSettings(file)).toEqual({ theme: 'system' })
+  })
+
+  it('devolve o que foi salvo', () => {
+    const settings = { theme: 'dark' as const, window: { bounds: { x: 1, y: 2, width: 900, height: 700 }, maximized: true } }
+    saveSettings(file, settings)
+    expect(loadSettings(file)).toEqual(settings)
+    expect(readdirSync(join(dir, 'user data'))).toEqual(['settings.json'])
+  })
+
+  it.each(['{ quebrado', 'null', '{"theme":"azul"}', '{"theme":"dark","window":{"bounds":{"x":"1"}}}'])(
+    'guarda o arquivo corrompido com outro nome e volta aos padrões: %s',
+    (content) => {
+      saveSettings(file, { theme: 'light' })
+      writeFileSync(file, content)
+      expect(loadSettings(file)).toEqual({ theme: 'system' })
+      const [kept, ...others] = readdirSync(join(dir, 'user data'))
+      expect(others).toEqual([])
+      expect(kept).toMatch(/^settings\.json\.corrupt-/)
+      expect(readFileSync(join(dir, 'user data', kept!), 'utf8')).toBe(content)
+    },
+  )
+})
