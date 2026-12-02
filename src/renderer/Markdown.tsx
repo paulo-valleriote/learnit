@@ -1,6 +1,6 @@
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { isWebLink } from '../shared/links'
+import { webLink } from '../shared/links'
 import { isTooComplex, isTooLarge } from '../shared/markdown'
 
 interface Props {
@@ -8,6 +8,9 @@ interface Props {
   /** Abre o link `http(s)` no navegador, pelo processo principal. */
   onOpen: (url: string) => void
 }
+
+// Notas de rodapé do remark-gfm: referência e volta, sempre com esse prefixo de `id`.
+const IN_PAGE = '#user-content-'
 
 // Markdown não confiável: vira elementos React, sem HTML. HTML cru já sai como texto; imagem sai como texto alternativo.
 export function MarkdownView({ text, onOpen }: Props) {
@@ -18,24 +21,40 @@ export function MarkdownView({ text, onOpen }: Props) {
     <Markdown
       remarkPlugins={[remarkGfm]}
       components={{
-        // Só `http(s)` vira link; o endereço aparece ao lado do texto do link, antes do clique.
-        a: ({ href, children }) =>
-          isWebLink(href) ? (
-            <>
+        a: ({ href, children }) => {
+          if (href?.startsWith(IN_PAGE)) {
+            return (
               <a
                 href={href}
                 onClick={(event) => {
                   event.preventDefault()
-                  onOpen(href)
+                  document.getElementById(href.slice(1))?.scrollIntoView()
                 }}
               >
                 {children}
               </a>
-              {String(children) === href ? null : ` (${href})`}
+            )
+          }
+          // Só `http(s)` sem usuário ou senha vira link; o endereço normalizado é o mostrado e o aberto.
+          const link = webLink(href)
+          if (link === undefined) return children
+          const prevent = (event: { preventDefault(): void }) => event.preventDefault()
+          return (
+            <>
+              <a
+                href={link}
+                onClick={(event) => {
+                  event.preventDefault()
+                  onOpen(link)
+                }}
+                onAuxClick={prevent}
+              >
+                {children}
+              </a>
+              {String(children) === link ? null : ` (${link})`}
             </>
-          ) : (
-            children
-          ),
+          )
+        },
         img: ({ alt }) => alt,
       }}
     >

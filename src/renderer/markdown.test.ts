@@ -39,8 +39,29 @@ describe('Markdown não confiável (spec, seção 10)', () => {
     )
   })
 
+  it('mostra o endereço normalizado, o mesmo que será aberto', () => {
+    expect(render('[site](https://EXEMPLO.com)')).toBe(
+      '<p><a href="https://exemplo.com/">site</a> (https://exemplo.com/)</p>',
+    )
+    expect(render('[x](https://bücher.de/)')).toContain('https://xn--bcher-kva.de/')
+  })
+
+  it('link com usuário ou senha vira texto', () => {
+    const html = render('[banco](https://usuario:senha@exemplo.com/)')
+    expect(html).toBe('<p>banco</p>')
+  })
+
+  it('nota de rodapé: referência e volta são âncoras da própria página', () => {
+    const html = render('texto[^1]\n\n[^1]: nota')
+    expect(html).toContain('href="#user-content-fn-1"')
+    expect(html).toContain('href="#user-content-fnref-1"')
+    expect(html).not.toMatch(/href="(?!#user-content-)/)
+  })
+
   it('autolink não repete o endereço', () => {
-    expect(render('<https://exemplo.com>')).toBe('<p><a href="https://exemplo.com">https://exemplo.com</a></p>')
+    expect(render('<https://exemplo.com>')).toBe(
+      '<p><a href="https://exemplo.com/">https://exemplo.com</a> (https://exemplo.com/)</p>',
+    )
   })
 
   it.each(['[x](javascript:alert(1))', '[x](file:///C:/Windows/win.ini)', '[x](ms-settings:)', '[x](mailto:a@b.c)'])(

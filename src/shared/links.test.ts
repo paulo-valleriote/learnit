@@ -18,6 +18,8 @@ describe('link que abre no navegador (spec, seção 10)', () => {
     '/caminho/relativo',
     '',
     undefined,
+    'https://usuario:senha@exemplo.com/',
+    'https://usuario@exemplo.com/',
   ])('recusa %s', (url) => {
     expect(isWebLink(url)).toBe(false)
   })

@@ -8,7 +8,7 @@ describe('abrir link pelo processo principal (spec, seção 10)', () => {
     expect(open).toHaveBeenCalledWith('https://example.com/a')
   })
 
-  it.each(['javascript:alert(1)', 'file:///C:/x', 'ms-settings:', 'mailto:a@b.c', 42, undefined])(
+  it.each(['javascript:alert(1)', 'file:///C:/x', 'ms-settings:', 'mailto:a@b.c', 'https://u:p@exemplo.com', 42, undefined])(
     'não abre %s',
     async (url) => {
       const open = vi.fn(async () => {})
