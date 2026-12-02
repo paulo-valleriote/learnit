@@ -16,3 +16,7 @@ dist/
 # App
 node_modules/
 out/
+
+# Instalador e resultados do Playwright
+release/
+test-results/
