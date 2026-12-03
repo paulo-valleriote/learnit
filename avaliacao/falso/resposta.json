@@ -1,0 +1,6 @@
+{
+  "idioma": "pt-BR",
+  "recusa": "",
+  "secoes": [{ "titulo": "Resposta falsa", "markdown": "Texto fixo do falso, sem relação com as Notas.", "fontes": [1] }],
+  "avisos": []
+}

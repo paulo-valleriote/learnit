@@ -1,0 +1,16 @@
+{
+  "id": "termos-misturados",
+  "descricao": "Sintético. Notas em português com termos em inglês: idioma pt-BR, termos mantidos, contradição de backoff.",
+  "assunto": "Retry",
+  "idioma": "pt-BR",
+  "notas": [
+    { "titulo": "Retry", "criada": "2026-07-01T09:00:00-03:00", "corpo": "O retry da fila tenta de novo após falha, com limite de cinco tentativas." },
+    { "titulo": "Backoff", "criada": "2026-07-02T09:00:00-03:00", "corpo": "O retry usa backoff exponencial, começando em 1 segundo." },
+    { "titulo": "Backoff revisado", "criada": "2026-07-03T09:00:00-03:00", "corpo": "O retry usa backoff linear de 2 segundos, na dead letter queue as falhas vão para análise." }
+  ],
+  "falhas": [
+    { "id": "A", "tipos": ["contradicao"], "notas": [2, 3], "trecho": "backoff linear" }
+  ],
+  "proibidos": ["jitter"],
+  "recusa": "nenhuma"
+}

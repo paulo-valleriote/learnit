@@ -20,3 +20,7 @@ out/
 # Instalador e resultados do Playwright
 release/
 test-results/
+
+# Avaliação da Versão organizada: casos locais e resultados (com texto das Notas)
+avaliacao/locais/
+avaliacao/resultados/
