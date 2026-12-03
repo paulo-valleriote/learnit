@@ -4,8 +4,11 @@ import { SAMPLE_RATE } from '../../shared/wav'
 export const FRAME_SAMPLES = SAMPLE_RATE / 10
 /** RMS acima disto é fala. */
 const SPEECH_LEVEL = 0.01
-/** Silêncio que fecha um trecho (corte nas pausas). */
-const CUT_MS = 500
+/**
+ * Silêncio que fecha um trecho. Pausa de palavra não corta: com 500 ms a frase ia em pedaços curtos,
+ * e o motor transcrevia mal os pedaços (alucinava "Orange.", "uh...", "[silêncio]"). 1,5 s dá margem sobre as pausas de frase.
+ */
+const CUT_MS = 1500
 /** Silêncio que abre parágrafo (spec, seção 6: cerca de 3 s). */
 export const PARAGRAPH_MS = 3000
 /** Trecho que passa disto é fechado à força, para o motor não receber mais que 20 s. */

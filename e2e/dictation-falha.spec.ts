@@ -29,7 +29,7 @@ test.beforeAll(async () => {
   await writeFile(join(userData, 'models', MODEL.file), '')
   await truncate(join(userData, 'models', MODEL.file), MODEL.size)
   const audio = join(media, 'speech.wav')
-  const all = new Float32Array([...tone(1000), ...silence(3500), ...tone(1000), ...silence(1000)])
+  const all = new Float32Array([...tone(1000), ...silence(3500), ...tone(1000), ...silence(1800)])
   await writeFile(audio, wavFromSamples(all))
   const executablePath = createRequire(resolve('package.json'))('electron') as string
   app = await electron.launch({

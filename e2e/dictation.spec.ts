@@ -29,9 +29,9 @@ test.beforeAll(async () => {
   await mkdir(join(userData, 'models'))
   await writeFile(join(userData, 'models', MODEL.file), '')
   await truncate(join(userData, 'models', MODEL.file), MODEL.size)
-  // Microfone falso: fala de 1 s, pausa de 0,6 s (corta), fala de 1 s, pausa de 3,5 s (parágrafo), fala de 1 s, pausa de 1 s.
+  // Microfone falso: fala de 1 s, pausa de 1,8 s (corta), fala de 1 s, pausa de 3,5 s (parágrafo), fala de 1 s, pausa de 1,8 s (corta).
   const audio = join(media, 'speech.wav')
-  const samples = [tone(1000), silence(600), tone(1000), silence(3500), tone(1000), silence(1000)]
+  const samples = [tone(1000), silence(1800), tone(1000), silence(3500), tone(1000), silence(1800)]
   const all = new Float32Array(samples.reduce((sum, part) => sum + part.length, 0))
   let at = 0
   for (const part of samples) {
