@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, watch, type FSWatcher } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { existsSync, mkdirSync, readFileSync, rmSync, watch, type FSWatcher } from 'node:fs'
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { extname, join } from 'node:path'
 import {
@@ -64,7 +64,9 @@ import { claudeProgram } from './claude-command'
 import { createGenerations } from './generation'
 import { sweepStaged } from './generated-file'
 import { ORGANIZED_ENTRY } from './organized-file'
-import { SLIDES_ENTRY } from './slides-file'
+import { readSlides, SLIDES_ENTRY } from './slides-file'
+import { exportSlidesPdf, slidePages } from './slides-pdf'
+import { renderPdf } from './slides-pdf-window'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -82,7 +84,22 @@ const trash = (path: string): Promise<void> => {
   if (typeof __E2E__ !== 'undefined' && __E2E__ && flag && existsSync(flag)) return Promise.reject(new Error('Recycle Bin unavailable (test)'))
   return shell.trashItem(path)
 }
+// Diálogo de salvar o PDF; no build de teste, `LEARNIT_SAVE_PDF_FILE` (arquivo com o caminho, ou vazio para desistir).
+async function choosePdf(subject: string): Promise<string | undefined> {
+  const file = process.env.LEARNIT_SAVE_PDF_FILE
+  if (typeof __E2E__ !== 'undefined' && __E2E__ && file) {
+    return existsSync(file) ? readFileSync(file, 'utf8').trim() || undefined : undefined
+  }
+  const result = await dialog.showSaveDialog(mainWindow!, {
+    defaultPath: join(app.getPath('documents'), `${subject}.pdf`),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  })
+  return result.canceled || !result.filePath ? undefined : result.filePath
+}
 let mainWindow: BrowserWindow | undefined
+// PDF em andamento: pasta temporária e parcial, para o fechamento do app não deixar nada para trás.
+let pdfJob: { dir: string; partial: string } | undefined
+let pdfBusy = false
 // Fechar pede confirmação na interface; depois dela, a janela fecha de verdade.
 let closing = false
 let watcher: FSWatcher | undefined
@@ -381,6 +398,44 @@ function start(): void {
   handle('slides:get', (subject) => generations.state('slides', text(subject)))
   handle('slides:run', (subject) => generations.run('slides', text(subject)))
   handle('slides:save', () => generations.save())
+  // Apresentação e PDF saem do que está no disco, já conferido; a interface não envia páginas.
+  const slidesOf = (subject: string) => {
+    const doc = readSlides(root(), subject)
+    if (!doc || doc.broken) throw new Error('No slides')
+    return doc
+  }
+  handle('slides:pages', (subject) => slidePages(slidesOf(text(subject))))
+  // Um PDF por vez: sem segundo diálogo de salvar enquanto o primeiro não termina.
+  handle('slides:export', async (subject) => {
+    if (pdfBusy) throw new Error('Wait: a PDF is already being saved.')
+    pdfBusy = true
+    try {
+      const name = text(subject)
+      const { pages } = slidePages(slidesOf(name))
+      return await exportSlidesPdf(pages, {
+        choose: () => choosePdf(name),
+        tempDir: () => mkdtemp(join(app.getPath('temp'), 'learnit-pdf-')),
+        render: renderPdf,
+        write: (path, data) => writeFile(path, data, { flag: 'wx' }),
+        rename: (from, to) => rename(from, to),
+        remove: (path) => rm(path, { recursive: true, force: true }),
+        track: (job) => (pdfJob = job),
+      })
+    } finally {
+      pdfBusy = false
+    }
+  })
+  // Fechar o app no meio da exportação: parcial e pasta temporária saem agora, de forma síncrona.
+  app.on('before-quit', () => {
+    if (!pdfJob) return
+    for (const path of [pdfJob.partial, pdfJob.dir]) {
+      try {
+        rmSync(path, { recursive: true, force: true })
+      } catch {
+        // Sem como apagar agora; a pasta temporária do sistema fica para a limpeza dele.
+      }
+    }
+  })
   handle('mic:get', () => settings.microphone)
   handle('mic:set', (id) => {
     if (id !== undefined && (typeof id !== 'string' || id.length > 512)) throw new Error('Invalid microphone')

@@ -23,9 +23,10 @@ const ints = (value: unknown): value is number[] => Array.isArray(value) && valu
 interface Shape {
   generated?: string
   model?: string
+  idioma?: string
   recusa?: string
   notes: { n: number; file: string; hash?: string }[]
-  slides: { file: string; tipo: SlideInfo['tipo']; titulo: string; revisao: boolean; fontes: number[]; invalido?: boolean }[]
+  slides: { file: string; tipo: SlideInfo['tipo']; titulo: string; texto: string; revisao: boolean; fontes: number[]; invalido?: boolean }[]
   avisos: SlidesDoc['flags']
 }
 
@@ -52,6 +53,7 @@ export function parseShape(json: string): Shape | undefined {
       file: item.file,
       tipo: item.tipo as SlideInfo['tipo'],
       titulo: item.titulo,
+      texto: typeof item.texto === 'string' ? item.texto : '',
       revisao: item.revisao,
       fontes: item.fontes as number[],
       invalido: item.invalido === true,
@@ -62,6 +64,7 @@ export function parseShape(json: string): Shape | undefined {
   return {
     generated: typeof value.generated === 'string' ? value.generated : undefined,
     model: typeof value.model === 'string' ? value.model : undefined,
+    idioma: typeof value.idioma === 'string' ? value.idioma : undefined,
     recusa: typeof value.recusa === 'string' && value.recusa !== '' ? value.recusa : undefined,
     notes: notes as Shape['notes'],
     slides,
@@ -95,6 +98,7 @@ export function slidesFromJson(json: string, svgOf: (file: string) => string | u
       file: item.file,
       tipo: item.tipo,
       titulo: item.titulo,
+      texto: item.texto,
       revisao: item.revisao,
       fontes: item.fontes,
       ...(checked?.ok ? { svg: checked.svg } : { invalid: true as const }),
@@ -103,6 +107,7 @@ export function slidesFromJson(json: string, svgOf: (file: string) => string | u
   return {
     generated: shape.generated,
     model: shape.model,
+    idioma: shape.idioma,
     sources: shape.notes.map(({ n, file, hash }) => ({ n, file, hash })),
     slides,
     flags: shape.avisos,

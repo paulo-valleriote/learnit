@@ -23,6 +23,8 @@ export interface SlideInfo {
   titulo: string
   revisao: boolean
   fontes: number[]
+  /** Texto do slide (resposta, nos de revisão): a página só com a pergunta é desenhada a partir dele. */
+  texto: string
   svg?: string
   /** Slide que não passou (spec, seção 9): aparece como "Invalid slide" na posição. */
   invalid?: true
@@ -37,6 +39,8 @@ export interface SlideFlag {
 export interface SlidesDoc {
   generated?: string
   model?: string
+  /** Idioma das Notas, para os rótulos desenhados pelo código; ausente em conjuntos antigos. */
+  idioma?: string
   sources: { n: number; file: string; hash?: string }[]
   slides: SlideInfo[]
   flags: SlideFlag[]

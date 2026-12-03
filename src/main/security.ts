@@ -39,13 +39,19 @@ export function applySessionPolicy(session: Session, isMainWindow: (contents: We
     isAppUrl(origin) &&
     media.length === 1 &&
     media[0] === 'audio'
+  // Tela cheia da apresentação (spec, seção 9): só a janela principal, pedida pelo app.
+  const fullscreen = (contents: WebContents | null, origin: string) =>
+    contents !== null && isMainWindow(contents) && isAppUrl(origin)
 
   session.setPermissionRequestHandler((contents, permission, callback, details) => {
     const media = 'mediaTypes' in details ? (details.mediaTypes ?? []) : []
+    if (permission === 'fullscreen') return callback(fullscreen(contents, details.requestingUrl))
     callback(allows(contents, permission, details.requestingUrl, media))
   })
   session.setPermissionCheckHandler((contents, permission, origin, details) =>
-    allows(contents, permission, origin, details.mediaType ? [details.mediaType] : []),
+    permission === 'fullscreen'
+      ? fullscreen(contents, origin)
+      : allows(contents, permission, origin, details.mediaType ? [details.mediaType] : []),
   )
   session.setDevicePermissionHandler(() => false)
 }

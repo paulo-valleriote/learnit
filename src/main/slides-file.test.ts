@@ -72,6 +72,18 @@ describe('Slides no disco', () => {
     expect(readSlides(root, 'Saga')!.slides[0]).toMatchObject({ invalid: true })
   })
 
+  it('lê o texto de cada slide e o idioma do conjunto (a página de pergunta da revisão sai daí)', () => {
+    const json = JSON.stringify({
+      idioma: 'pt-BR',
+      notes: [note],
+      slides: [{ file: '01.svg', tipo: 'revisao', titulo: 'Pergunta?', texto: 'Resposta.', revisao: true, fontes: [1] }],
+      avisos: [],
+    })
+    const doc = slidesFromJson(json, () => checkedSvg())
+    expect(doc.idioma).toBe('pt-BR')
+    expect(doc.slides[0]).toMatchObject({ texto: 'Resposta.' })
+  })
+
   it('slide marcado como inválido pelo JSON não é lido', () => {
     const json = JSON.stringify({ notes: [note], slides: [{ file: '01.svg', tipo: 'diagrama', titulo: 'x', revisao: false, fontes: [1], invalido: true }], avisos: [] })
     const doc = slidesFromJson(json, () => '<svg/>')
