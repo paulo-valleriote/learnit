@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { ClaudeStatus } from './ClaudeStatus'
 import { message } from './message'
+import { useClaude } from './useClaude'
 
 export function FirstUse({ suggested, onDone }: { suggested: string; onDone: (folder: string) => void }) {
   const [folder, setFolder] = useState(suggested)
   // Depois da pasta, o passo opcional de IA; a pasta já está salva quando ele aparece.
   const [saved, setSaved] = useState<string>()
   const [error, setError] = useState('')
+  const claude = useClaude()
 
   const choose = async () => setFolder((await window.learnit.chooseFolder()) ?? folder)
   const confirm = () => window.learnit.confirmFolder().then(setSaved, (reason) => setError(message(reason)))
@@ -21,7 +23,13 @@ export function FirstUse({ suggested, onDone }: { suggested: string; onDone: (fo
         </p>
         <ClaudeStatus />
         <div className="actions">
-          <button onClick={() => onDone(saved)}>Skip for now</button>
+          {claude.state?.status === 'ready' ? (
+            <button className="primary" onClick={() => onDone(saved)}>
+              Continue
+            </button>
+          ) : (
+            <button onClick={() => onDone(saved)}>Skip for now</button>
+          )}
         </div>
       </main>
     )

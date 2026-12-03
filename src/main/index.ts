@@ -328,9 +328,15 @@ function start(): void {
     return engine.transcribe(wav)
   })
   // Claude Code: a busca roda na primeira leitura, não no início; a escrita não depende dela.
-  const claude = createClaudeChecker({ env: process.env, log: (event, fields) => log.write(event, fields) })
+  const claude = createClaudeChecker({
+    env: process.env,
+    log: (event, fields) => log.write(event, fields),
+    emit: (state) => mainWindow?.webContents.send('claude:changed', state),
+  })
   handle('claude:get', () => claude.get())
-  handle('claude:check', () => claude.check())
+  handle('claude:check', async () => {
+    await claude.check()
+  })
   handle('mic:get', () => settings.microphone)
   handle('mic:set', (id) => {
     if (id !== undefined && (typeof id !== 'string' || id.length > 512)) throw new Error('Invalid microphone')

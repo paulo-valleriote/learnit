@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { ClaudeState } from '../shared/api'
 import { message } from './message'
+import { useClaude } from './useClaude'
 
 const LABEL: Record<ClaudeState['status'], string> = {
   ready: 'Claude Code: connected',
@@ -12,31 +13,17 @@ const LABEL: Record<ClaudeState['status'], string> = {
 
 /** Estado do Claude Code com o comando a copiar e "Check again". Usado no primeiro uso, no rodapé e nas Configurações. */
 export function ClaudeStatus({ compact = false }: { compact?: boolean }) {
-  const [state, setState] = useState<ClaudeState>()
-  const [checking, setChecking] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    void window.learnit.getClaude().then(setState, (reason) => setError(message(reason)))
-  }, [])
-
-  const check = () => {
-    setError('')
-    setChecking(true)
-    window.learnit
-      .checkClaude()
-      .then(setState, (reason) => setError(message(reason)))
-      .finally(() => setChecking(false))
-  }
+  const { state, checking, error, check } = useClaude()
+  const [copyError, setCopyError] = useState('')
 
   return (
     <div className={compact ? 'claude compact' : 'claude'} aria-live="polite">
-      <p>{state ? LABEL[state.status] : 'Checking Claude Code…'}</p>
+      <p>{state ? LABEL[state.status] : error ? LABEL.broken : 'Checking Claude Code…'}</p>
       {state?.status === 'outdated' && <p>Minimum version {state.minimum}. Found {state.version}.</p>}
       {state?.command && (
         <div className="claude-command">
           <code>{state.command}</code>
-          <button onClick={() => void window.learnit.copyText(state.command!).catch((reason) => setError(message(reason)))}>
+          <button onClick={() => void window.learnit.copyText(state.command!).catch((reason) => setCopyError(message(reason)))}>
             Copy command
           </button>
         </div>
@@ -44,7 +31,7 @@ export function ClaudeStatus({ compact = false }: { compact?: boolean }) {
       <button onClick={check} disabled={checking}>
         {checking ? 'Checking…' : 'Check again'}
       </button>
-      {error && <p role="alert">{error}</p>}
+      {(error || copyError) && <p role="alert">{error || copyError}</p>}
     </div>
   )
 }

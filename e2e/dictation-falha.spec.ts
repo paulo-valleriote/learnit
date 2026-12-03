@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { MODEL } from '../src/main/model'
 import { wavFromSamples } from '../src/shared/wav'
+import { hermeticEnv } from './hermetico'
 
 // Motor falso que responde 500 aos dois primeiros trechos com fala (a fila para e espera a pessoa).
 test.skip(!!process.env.LEARNIT_EXE, 'o motor falso só existe no build de teste')
@@ -39,7 +40,7 @@ test.beforeAll(async () => {
       '--use-fake-device-for-media-stream',
       `--use-file-for-fake-audio-capture=${audio}`,
     ],
-    env: { ...process.env, FAKE_FAILURES: '2', FAKE_LOG_FILE: join(media, 'inference.log') },
+    env: { ...hermeticEnv(), FAKE_FAILURES: '2', FAKE_LOG_FILE: join(media, 'inference.log') },
   })
   page = await app.firstWindow()
 })

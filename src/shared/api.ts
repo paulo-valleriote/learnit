@@ -85,8 +85,9 @@ export interface Api {
   transcribe(wav: Uint8Array): Promise<string>
   /** Estado do Claude Code, guardado no processo principal; a primeira leitura faz a busca. */
   getClaude(): Promise<ClaudeState>
-  /** Refaz a busca ("Check again"). */
-  checkClaude(): Promise<ClaudeState>
+  /** Refaz a busca ("Check again"); o resultado chega a todas as telas por `onClaudeChange`. */
+  checkClaude(): Promise<void>
+  onClaudeChange(listener: (state: ClaudeState) => void): () => void
   onDictationInterrupt(listener: (reason: DictationInterrupt) => void): () => void
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>

@@ -19,19 +19,34 @@ const MAX_OUTPUT = 64 * 1024
  * atual) são ignoradas: nunca se executa um programa vindo do diretório de trabalho. `claude.cmd` não é aceito.
  */
 export function findClaude(env: NodeJS.ProcessEnv, exists: (path: string) => boolean = existsSync): string | undefined {
-  const dirs = (env.PATH ?? '').split(delimiter).filter((dir) => dir && isAbsolute(dir))
+  // Windows aceita entradas do PATH entre aspas; sem elas, a pasta seria tratada como relativa.
+  const dirs = (env.PATH ?? '')
+    .split(delimiter)
+    .map((dir) => dir.trim().replace(/^"(.*)"$/, '$1'))
+    .filter((dir) => dir && isAbsolute(dir))
   const home = env.USERPROFILE && isAbsolute(env.USERPROFILE) ? [join(env.USERPROFILE, '.local', 'bin')] : []
   return [...dirs, ...home].map((dir) => join(dir, 'claude.exe')).find((path) => exists(path))
 }
 
-/** Roda um executável sem shell, com tempo e saída limitados. Código de saída diferente de zero ainda devolve a saída. */
-export function run(file: string, args: string[], env: NodeJS.ProcessEnv = process.env): Promise<string> {
-  return new Promise((ok, fail) =>
-    execFile(file, args, { env, timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT, windowsHide: true, shell: false }, (error, stdout) => {
+/**
+ * Roda um executável sem shell, com saída limitada. Código de saída diferente de zero ainda devolve a saída.
+ * O prazo é do próprio app: um processo neto que herda a saída pode manter o pipe aberto depois que o claude sai.
+ */
+export function run(file: string, args: string[], env: NodeJS.ProcessEnv = process.env, timeoutMs = TIMEOUT_MS): Promise<string> {
+  return new Promise((ok, fail) => {
+    let timer: NodeJS.Timeout | undefined
+    const child = execFile(file, args, { env, maxBuffer: MAX_OUTPUT, windowsHide: true, shell: false }, (error, stdout) => {
+      clearTimeout(timer)
       if (error && typeof error.code !== 'number') return fail(error)
       ok(String(stdout))
-    }),
-  )
+    })
+    timer = setTimeout(() => {
+      child.stdout?.destroy()
+      child.stderr?.destroy()
+      child.kill()
+      fail(new Error('claude timed out'))
+    }, timeoutMs)
+  })
 }
 
 export type ClaudeRunner = (file: string, args: string[]) => Promise<string>
@@ -99,18 +114,29 @@ export function createClaudeChecker({
   env,
   run: runClaude = run,
   log = () => {},
+  emit = () => {},
 }: {
   env: NodeJS.ProcessEnv
   run?: ClaudeRunner
   log?: (event: string, fields: Record<string, unknown>) => void
+  /** Avisa todas as telas quando o estado muda. */
+  emit?: (state: ClaudeState) => void
 }) {
-  let current: Promise<ClaudeState> | undefined
+  let seq = 0
+  let applied: ClaudeState | undefined
+  let latest: Promise<ClaudeState> | undefined
   const check = () => {
-    current = detectClaude({ env, run: runClaude }).then((state) => {
-      log('claude-check', { status: state.status })
-      return state
+    const ticket = ++seq
+    latest = detectClaude({ env, run: runClaude }).then((state) => {
+      // Um check antigo que termina depois do mais novo não sobrescreve nada.
+      if (ticket === seq) {
+        applied = state
+        log('claude-check', { status: state.status })
+        emit(state)
+      }
+      return applied ?? state
     })
-    return current
+    return latest
   }
-  return { get: () => current ?? check(), check }
+  return { get: () => (applied ? Promise.resolve(applied) : (latest ?? check())), check }
 }
