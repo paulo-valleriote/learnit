@@ -16,12 +16,12 @@ function feed(segmenter: ReturnType<typeof createSegmenter>, ...blocks: Float32A
 }
 
 describe('createSegmenter', () => {
-  it('corta na pausa de meio segundo e marca parágrafo depois de cerca de 3 s', () => {
+  it('corta na pausa de um segundo e meio e marca parágrafo depois de cerca de 3 s', () => {
     const segmenter = createSegmenter()
     const out = feed(
       segmenter,
       tone(1000),
-      silence(600), // corta aqui, sem parágrafo
+      silence(1500), // corta aqui, sem parágrafo
       tone(1000),
       silence(3500), // parágrafo
       tone(1000),
@@ -32,11 +32,19 @@ describe('createSegmenter', () => {
     expect(last.segments[0]!.paragraph).toBe(true)
   })
 
-  it('pausa curta entre falas não abre parágrafo', () => {
+  it('pausa de meio segundo entre palavras não corta nem abre parágrafo', () => {
+    // Regressão: com corte de 0,5 s, a frase ia em pedaços de 1 a 2 s e o motor alucinava nos pedaços curtos.
     const segmenter = createSegmenter()
-    const out = feed(segmenter, tone(1000), silence(1000), tone(1000), silence(1000), tone(500))
-    expect(out.map((s) => s.paragraph)).toEqual([false, false])
+    const out = feed(segmenter, tone(1000), silence(500), tone(1000), silence(500), tone(500))
+    expect(out).toEqual([])
     expect(segmenter.flush().segments.map((s) => s.paragraph)).toEqual([false])
+  })
+
+  it('pausa de 1,2 s no meio da frase não corta', () => {
+    const segmenter = createSegmenter()
+    const out = feed(segmenter, tone(1000), silence(1200), tone(1000), silence(1200), tone(1000))
+    expect(out).toEqual([])
+    expect(segmenter.flush().segments.map((s) => s.samples.length)).toEqual([(10 + 12 + 10 + 12 + 10) * FRAME_SAMPLES])
   })
 
   it('só silêncio nunca vira trecho', () => {
@@ -53,10 +61,10 @@ describe('createSegmenter', () => {
 
   it('aceita blocos de qualquer tamanho e corta no mesmo ponto', () => {
     const segmenter = createSegmenter()
-    const whole = [tone(1000), silence(600)].map((b) => b)
+    const whole = [tone(1000), silence(1500)].map((b) => b)
     const pieces: Float32Array[] = []
     for (const block of whole) for (let i = 0; i < block.length; i += 777) pieces.push(block.subarray(i, i + 777))
-    expect(feed(segmenter, ...pieces)).toEqual([{ length: 10 * FRAME_SAMPLES + 5 * FRAME_SAMPLES, paragraph: false }])
+    expect(feed(segmenter, ...pieces)).toEqual([{ length: 10 * FRAME_SAMPLES + 15 * FRAME_SAMPLES, paragraph: false }])
   })
 
   it('conta silêncio entre trechos para o aviso de três minutos', () => {
