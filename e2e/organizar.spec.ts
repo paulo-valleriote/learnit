@@ -64,6 +64,8 @@ test.beforeAll(async () => {
     },
   })
   page = await app.firstWindow()
+  // A tela do runner do CI é estreita e limita a janela: a largura vem do viewport, não do tamanho da tela.
+  await page.setViewportSize({ width: 1280, height: 800 })
 })
 
 test.afterAll(async () => {
@@ -107,22 +109,22 @@ test('a fonte abre a Nota, que segue editável', async () => {
 })
 
 test('entre 900 e 1179 px, os Avisos ficam em gaveta aberta pelo botão', async () => {
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 800))
+  await page.setViewportSize({ width: 1000, height: 800 })
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1000)
   await page.getByRole('button', { name: 'Organized version' }).click()
   await expect(page.getByRole('navigation', { name: 'Subjects' })).toBeVisible()
   await page.getByRole('button', { name: 'Flags' }).click()
   await expect(page.getByText('Trecho que não está no documento.')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('organizar-gaveta-1000.png') })
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1280, 800))
+  await page.setViewportSize({ width: 1280, height: 800 })
 })
 
 test('abaixo de 900 px, Assuntos e Avisos seguem em gavetas e o documento ocupa a largura', async () => {
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(760, 700))
+  await page.setViewportSize({ width: 760, height: 700 })
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(760)
   await page.getByRole('button', { name: 'Organized version' }).click()
   await expect(page.getByRole('navigation', { name: 'Subjects' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Flags' })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('organizar-largura-760.png') })
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1280, 800))
+  await page.setViewportSize({ width: 1280, height: 800 })
 })
