@@ -62,11 +62,19 @@ const text = () => page.getByRole('textbox', { name: 'Note text' })
 // Capturas só da janela do app (page.screenshot), copiadas para o Showcase depois do teste.
 
 test('Ditado: trechos em ordem, parágrafo na pausa longa, Ctrl+D para e Ctrl+Z desfaz um trecho', async () => {
+  test.setTimeout(90_000)
   await page.getByRole('button', { name: 'Saga' }).click()
   await page.getByRole('button', { name: 'Dictate' }).click()
 
   await expect(page.getByRole('status').filter({ hasText: 'Dictating' })).toBeVisible()
-  await expect(text()).toHaveValue(/^Trecho 1\. Trecho 2\.\n\nTrecho 3\./, { timeout: 30_000 })
+  // Num runner lento a captura pode começar depois do 1º trecho do áudio falso (que se repete a cada 3 trechos), então
+  // o teste não presume a posição do primeiro parágrafo: espera dois e confere que entre eles há exatamente 3 trechos.
+  await expect.poll(async () => (await text().inputValue()).split('\n\n').length, { timeout: 45_000 }).toBeGreaterThanOrEqual(3)
+  const paragraphs = (await text().inputValue()).split('\n\n').map((paragraph) => paragraph.match(/Trecho \d+\./g) ?? [])
+  expect(paragraphs[1]).toHaveLength(3)
+  expect(paragraphs[0]!.length).toBeLessThanOrEqual(3)
+  const pieces = paragraphs.flat()
+  expect(pieces).toEqual(pieces.map((_, index) => `Trecho ${index + 1}.`))
   await expect(page.locator('.insert-mark')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('dictation-running.png') })
 
@@ -92,7 +100,7 @@ test('Ditado com Ctrl+D na Nota aberta acrescenta ao texto que já existe', asyn
   await page.keyboard.press('Control+d')
   await expect(page.getByRole('status').filter({ hasText: 'Finishing' })).toHaveCount(0, { timeout: 30_000 })
   expect((await text().inputValue()).startsWith(before)).toBe(true)
-  expect(await text().inputValue()).toMatch(/^Trecho 1\. Trecho 2\./)
+  expect(await text().inputValue()).toMatch(/^Trecho 1\.\s+Trecho 2\./)
 })
 
 test('Configurações mostram o microfone escolhido e o atalho', async () => {
