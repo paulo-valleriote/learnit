@@ -68,6 +68,12 @@ export interface GeneratedState<D> {
 export type OrganizeState = GeneratedState<OrganizedDoc>
 export type SlidesState = GeneratedState<SlidesDoc>
 
+/** Páginas de SVG já conferidas, na ordem de apresentação. */
+export interface SlidePages {
+  pages: string[]
+  skipped: number
+}
+
 /** Geração em andamento, para a barra inferior e o fechamento do app. */
 export interface OrganizeRun {
   subject: string
@@ -156,6 +162,10 @@ export interface Api {
   generateSlides(subject: string): Promise<SlidesOutcome>
   /** Salva os Slides prontos que a Lixeira não deixou entrar. */
   saveSlides(): Promise<void>
+  /** Páginas da apresentação e do PDF (slides válidos; revisão em duas), e quantos slides inválidos ficaram de fora. */
+  slidePages(subject: string): Promise<SlidePages>
+  /** Pergunta onde salvar e grava o PDF; `canceled` se a pessoa desistir do diálogo. */
+  exportSlides(subject: string): Promise<{ saved: string } | { canceled: true }>
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>
   renameNote(subject: string, file: string, title: string): Result<string>

@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, watch, type FSWatcher } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { existsSync, mkdirSync, readFileSync, watch, type FSWatcher } from 'node:fs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { extname, join } from 'node:path'
 import {
@@ -64,7 +64,9 @@ import { claudeProgram } from './claude-command'
 import { createGenerations } from './generation'
 import { sweepStaged } from './generated-file'
 import { ORGANIZED_ENTRY } from './organized-file'
-import { SLIDES_ENTRY } from './slides-file'
+import { readSlides, SLIDES_ENTRY } from './slides-file'
+import { exportSlidesPdf, slidePages } from './slides-pdf'
+import { renderPdf } from './slides-pdf-window'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -81,6 +83,18 @@ const trash = (path: string): Promise<void> => {
   const flag = process.env.LEARNIT_TRASH_FAIL_FLAG
   if (typeof __E2E__ !== 'undefined' && __E2E__ && flag && existsSync(flag)) return Promise.reject(new Error('Recycle Bin unavailable (test)'))
   return shell.trashItem(path)
+}
+// Diálogo de salvar o PDF; no build de teste, `LEARNIT_SAVE_PDF_FILE` (arquivo com o caminho, ou vazio para desistir).
+async function choosePdf(subject: string): Promise<string | undefined> {
+  const file = process.env.LEARNIT_SAVE_PDF_FILE
+  if (typeof __E2E__ !== 'undefined' && __E2E__ && file) {
+    return existsSync(file) ? readFileSync(file, 'utf8').trim() || undefined : undefined
+  }
+  const result = await dialog.showSaveDialog(mainWindow!, {
+    defaultPath: join(app.getPath('documents'), `${subject}.pdf`),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  })
+  return result.canceled || !result.filePath ? undefined : result.filePath
 }
 let mainWindow: BrowserWindow | undefined
 // Fechar pede confirmação na interface; depois dela, a janela fecha de verdade.
@@ -381,6 +395,25 @@ function start(): void {
   handle('slides:get', (subject) => generations.state('slides', text(subject)))
   handle('slides:run', (subject) => generations.run('slides', text(subject)))
   handle('slides:save', () => generations.save())
+  // Apresentação e PDF saem do que está no disco, já conferido; a interface não envia páginas.
+  const slidesOf = (subject: string) => {
+    const doc = readSlides(root(), subject)
+    if (!doc || doc.broken) throw new Error('No slides')
+    return doc
+  }
+  handle('slides:pages', (subject) => slidePages(slidesOf(text(subject))))
+  handle('slides:export', async (subject) => {
+    const name = text(subject)
+    const { pages } = slidePages(slidesOf(name))
+    if (pages.length === 0) throw new Error('No slides to export')
+    return exportSlidesPdf(pages, {
+      choose: () => choosePdf(name),
+      tempDir: () => mkdtemp(join(app.getPath('temp'), 'learnit-pdf-')),
+      render: renderPdf,
+      write: (path, data) => writeFile(path, data),
+      remove: (dir) => rm(dir, { recursive: true, force: true }),
+    })
+  })
   handle('mic:get', () => settings.microphone)
   handle('mic:set', (id) => {
     if (id !== undefined && (typeof id !== 'string' || id.length > 512)) throw new Error('Invalid microphone')

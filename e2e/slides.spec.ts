@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -23,6 +23,11 @@ const REDO = () => join(media, 'redo.json')
 const CONTROL = () => join(media, 'control.json')
 const CALLS = () => join(media, 'calls.txt')
 const TRASH_FLAG = () => join(media, 'trash-fail.flag')
+// Diálogo de salvar do PDF, substituído no build de teste: o arquivo traz o caminho (vazio = desistir).
+const SAVE_TO = () => join(media, 'save-pdf.txt')
+const PDF_OUT = () => join(media, 'slides.pdf')
+// Páginas de um PDF do Chromium: um `/Type /Page` por página (não conta `/Pages`).
+const pdfPages = (bytes: Buffer) => bytes.toString('latin1').match(/\/Type\s*\/Page(?!s)/g)?.length ?? 0
 const SLIDES = () => join(notes, SAGA, '_generated', 'Slides')
 const SVG_OK =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="#f3f6fc"/>' +
@@ -74,6 +79,7 @@ test.beforeAll(async () => {
       LEARNIT_FAKE_CLAUDE: '1',
       FAKE_CLAUDE_CONTROL: CONTROL(),
       LEARNIT_TRASH_FAIL_FLAG: TRASH_FLAG(),
+      LEARNIT_SAVE_PDF_FILE: SAVE_TO(),
     },
   })
   page = await app.firstWindow()
@@ -120,7 +126,7 @@ test('SVG hostil na geração: o slide vira "Invalid slide", só ele é refeito 
   await expect(slidesButton()).toHaveText('Generate again', { timeout: 60_000 })
   // Uma chamada do conjunto e duas repetições do diagrama.
   expect((await calls()) - before).toBe(3)
-  await expect(page.getByText('Invalid slide')).toBeVisible()
+  await expect(page.getByText('Invalid slide', { exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Slide 1: Saga' })).toBeVisible()
   await expect(page.locator('section.slides svg')).toHaveCount(0)
   // Só o diagrama perde o arquivo; os outros slides seguem com o seu.
@@ -168,4 +174,58 @@ test('nota editada depois da geração: Outdated com o que mudou', async () => {
   await page.getByRole('button', { name: 'Organized version', exact: false }).click()
   await page.getByRole('button', { name: 'Slides', exact: true }).click()
   await expect(page.getByRole('complementary', { name: 'Outdated' })).toContainText('Edited: 2026-12-01 10.00')
+})
+
+test('apresentar: setas e espaço avançam, clique avança, Esc sai', async () => {
+  await page.getByRole('button', { name: 'Organized version', exact: false }).click()
+  await page.getByRole('button', { name: 'Slides', exact: true }).click()
+  await page.getByRole('button', { name: 'Present', exact: true }).click()
+  const show = page.getByRole('dialog', { name: 'Slideshow' })
+  // Capa, tópicos, diagrama e a revisão em duas páginas: pergunta, depois pergunta com resposta.
+  await expect(show.getByRole('img')).toHaveAttribute('alt', 'Slide 1 of 5')
+  await page.keyboard.press('ArrowRight')
+  await expect(show.getByRole('img')).toHaveAttribute('alt', 'Slide 2 of 5')
+  await page.keyboard.press('Space')
+  await expect(show.getByRole('img')).toHaveAttribute('alt', 'Slide 3 of 5')
+  await show.click()
+  await expect(show.getByRole('img')).toHaveAttribute('alt', 'Slide 4 of 5')
+  await page.screenshot({ path: test.info().outputPath('slides-apresentacao-revisao.png') })
+  await page.keyboard.press('ArrowLeft')
+  await expect(show.getByRole('img')).toHaveAttribute('alt', 'Slide 3 of 5')
+  await page.keyboard.press('Escape')
+  await expect(show).toHaveCount(0)
+})
+
+test('exportar PDF: revisão em duas páginas, com o diálogo de salvar (cancelar não grava)', async () => {
+  await writeFile(SAVE_TO(), '')
+  await page.getByRole('button', { name: 'Export PDF', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(readFile(PDF_OUT())).rejects.toThrow()
+
+  await writeFile(SAVE_TO(), PDF_OUT())
+  await page.getByRole('button', { name: 'Export PDF', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('PDF saved.', { timeout: 60_000 })
+  const pdf = await readFile(PDF_OUT())
+  expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+  expect(pdfPages(pdf)).toBe(5)
+  // Cópia para conferir o PDF à mão: fica na pasta de saída deste teste.
+  await copyFile(PDF_OUT(), test.info().outputPath('slides-cinco-paginas.pdf'))
+})
+
+test('slide inválido: aviso antes de exportar, pulado na apresentação e no PDF', async () => {
+  await writeFile(join(SLIDES(), '03.svg'), SVG_HOSTIL)
+  await page.getByRole('button', { name: 'Organized version', exact: false }).click()
+  await page.getByRole('button', { name: 'Slides', exact: true }).click()
+  await expect(page.getByRole('note')).toHaveText('1 Invalid slide will be skipped in the presentation and the PDF.')
+  await page.getByRole('button', { name: 'Present', exact: true }).click()
+  const show = page.getByRole('dialog', { name: 'Slideshow' })
+  await expect(show.getByRole('img')).toHaveAttribute('alt', 'Slide 1 of 4')
+  await page.keyboard.press('Escape')
+  await expect(show).toHaveCount(0)
+
+  await writeFile(SAVE_TO(), PDF_OUT())
+  await page.getByRole('button', { name: 'Export PDF', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('PDF saved.', { timeout: 60_000 })
+  expect(pdfPages(await readFile(PDF_OUT()))).toBe(4)
+  await copyFile(PDF_OUT(), test.info().outputPath('slides-sem-invalido.pdf'))
 })

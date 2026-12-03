@@ -332,3 +332,8 @@ dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
 .slides .link { padding: 0; border: 0; background: none; color: var(--acao-texto); font: inherit; text-decoration: underline; cursor: pointer; }
 .slides .flags { overflow: auto; }
 .slides .flags li > .link { margin-right: 4px; }
+.slides-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 32px 8px; }
+.slides-actions .skipped { flex-basis: 100%; margin: 0; color: var(--fraco); font-size: 12px; }
+.presenter { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #000; }
+.presenter:focus { outline: none; }
+.presenter img { width: 100vw; height: 100vh; object-fit: contain; }

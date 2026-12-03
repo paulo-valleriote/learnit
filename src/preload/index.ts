@@ -63,6 +63,8 @@ const api: Api = {
   getSlides: (subject) => ipcRenderer.invoke('slides:get', subject),
   generateSlides: (subject) => ipcRenderer.invoke('slides:run', subject) as Promise<SlidesOutcome>,
   saveSlides: () => ipcRenderer.invoke('slides:save'),
+  slidePages: (subject) => ipcRenderer.invoke('slides:pages', subject),
+  exportSlides: (subject) => ipcRenderer.invoke('slides:export', subject),
   getOrganizeRun: () => ipcRenderer.invoke('organize:get-run'),
   onOrganizeRun: (listener) => {
     const on = (_: unknown, run: OrganizeRun | undefined) => listener(run)

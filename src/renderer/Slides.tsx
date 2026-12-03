@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { EN_TYPE_LABEL } from '../shared/organized'
+import type { SlidePages } from '../shared/api'
 import type { SlidesDoc } from '../shared/slides'
 import { GenerationPanel, OutdatedNotice, titleOf, useGeneration } from './GenerationPanel'
+import { Presenter } from './Presenter'
 
 interface Props {
   subject: string
@@ -30,12 +33,26 @@ function NoteLinks({ numbers, fileOf, onOpen }: { numbers: number[]; fileOf: (n:
   )
 }
 
-/** Slides: bloco de geração, miniaturas com fontes e a lista de Avisos (só na tela). Só leitura. */
+/** Slides: bloco de geração, apresentação e PDF, miniaturas com fontes e a lista de Avisos (só na tela). Só leitura. */
 export function SlidesView({ subject, onOpenNote }: Props) {
   const gen = useGeneration<SlidesDoc>('slides', subject)
+  const [presenting, setPresenting] = useState<SlidePages>()
+  const [exported, setExported] = useState<string>()
   const doc = gen.state?.doc
   const readable = doc && !doc.broken
   const fileOf = (n: number) => doc?.sources.find((source) => source.n === n)?.file
+  const invalid = readable ? doc.slides.filter((slide) => slide.invalid).length : 0
+  const shown = readable ? doc.slides.length - invalid : 0
+
+  const present = async () => {
+    setExported(undefined)
+    setPresenting(await window.learnit.slidePages(subject))
+  }
+  const exportPdf = async () => {
+    setExported(undefined)
+    const outcome = await window.learnit.exportSlides(subject)
+    if ('saved' in outcome) setExported('PDF saved.')
+  }
 
   return (
     <section className="slides" aria-label="Slides">
@@ -49,6 +66,19 @@ export function SlidesView({ subject, onOpenNote }: Props) {
         </aside>
       )}
       {readable && doc.recusa && <p className="omitted">Part omitted by content policy: {doc.recusa}</p>}
+      {readable && shown > 0 && (
+        <div className="slides-actions">
+          <button onClick={present}>Present</button>
+          <button onClick={exportPdf}>Export PDF</button>
+          {exported && <span role="status">{exported}</span>}
+          {invalid > 0 && (
+            <p className="skipped" role="note">
+              {invalid} Invalid {invalid === 1 ? 'slide' : 'slides'} will be skipped in the presentation and the PDF.
+            </p>
+          )}
+        </div>
+      )}
+      {presenting && <Presenter pages={presenting.pages} onExit={() => setPresenting(undefined)} />}
       {readable && (
         <div className="slides-body">
           <ol className="slide-grid">
