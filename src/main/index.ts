@@ -61,14 +61,10 @@ import { createLog, errorCode } from './log'
 import { initialWindow } from './window-bounds'
 import { createClaudeChecker } from './claude'
 import { claudeProgram } from './claude-command'
-import { billedByApi, chronological, hashNote, ORGANIZE_MODEL, organizeBlock, organizeInput, parseOrganized, renderOrganized } from './organize'
-import { startJob } from './organize-job'
-import { OrganizeError, runOrganize } from './organize-call'
-import { organizeChecked } from './organize-run'
-import { commitOrganized, discardStaged, readOrganized, stageOrganized, sweepStaged } from './organized-file'
-import { outdatedOf } from './outdated'
-import type { OrganizeOutcome, OrganizeState } from '../shared/api'
-import { WORD_LIMIT } from '../shared/organized'
+import { createGenerations } from './generation'
+import { sweepStaged } from './generated-file'
+import { ORGANIZED_ENTRY } from './organized-file'
+import { SLIDES_ENTRY } from './slides-file'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -356,143 +352,35 @@ function start(): void {
   handle('claude:check', async () => {
     await claude.check()
   })
-  // Organizar (spec, seções 7 e 8): uma geração por vez, que continua durante a navegação e para ao cancelar, fechar
-  // ou excluir o Assunto. A saída só troca a anterior quando está completa (a anterior vai para a Lixeira).
-  let job: ReturnType<typeof startJob> | undefined
-  let jobStarted = 0
-  // Troca em curso (Lixeira e rename): renomear ou excluir Assunto espera.
-  let committing = false
-  // Versão pronta que a Lixeira não deixou entrar: "Try again" a salva sem gerar de novo.
-  let pending: { subject: string; staged: string } | undefined
-  // Motivo da última tentativa que não gravou, por Assunto (some quando outra começa ou a versão é gravada).
-  let failure: { subject: string; message: string } | undefined
-  const GENERIC_FAILURE = "Couldn't save the Organized version. Nothing was saved. Organize again."
-  const busyCommitting = () => {
-    if (committing) throw new Error('Wait: the Organized version is being saved.')
-  }
-  const emitRun = () =>
-    mainWindow?.webContents.send('organize:changed', job?.subject() ? { subject: job.subject(), started: jobStarted } : undefined)
-  const keepPending = (subject: string, staged: string) => {
-    if (existsSync(join(subjectPath(root(), subject), '_generated', staged))) pending = { subject, staged }
-  }
-  const readBodyIfThere = (subject: string, file: string): string | undefined => {
-    try {
-      return readNote(root(), subject, file)
-    } catch {
-      return undefined
-    }
-  }
-  handle('organize:get', (subject): OrganizeState => {
-    const name = text(subject)
-    const doc = readOrganized(root(), name)
-    const infos = listNotes(root(), name)
-    const readable = infos.filter((note) => !note.unreadable)
-    const blocked = infos.find((note) => note.unreadable)
-    // Cada Nota é lida uma vez só. Nota que sumiu depois da listagem não derruba a leitura: sai da conta.
-    const bodies = readable.flatMap((note) => {
-      const body = readBodyIfThere(name, note.file)
-      return body === undefined ? [] : [{ file: note.file, body }]
-    })
-    return {
-      notes: infos.length,
-      billedByKey: billedByApi(process.env),
-      consented: settings.organizeConsent === true,
-      doc,
-      outdated: doc && outdatedOf(doc, bodies.map((note) => ({ file: note.file, hash: hashNote(note.body) }))),
-      flags: doc?.flags.length ?? 0,
-      words: organizeBlock(bodies).words,
-      unreadable: blocked && { title: blocked.title, reason: blocked.unreadable! },
-      pending: pending?.subject === name || undefined,
-      pendingIn: pending && pending.subject !== name ? pending.subject : undefined,
-      failure: failure?.subject === name ? failure.message : undefined,
-    }
+  // Organizar e Slides (spec, seções 7 a 9): um ciclo de vida só, em generation.ts. Uma geração por vez no app.
+  const generations = createGenerations({
+    root,
+    consented: () => settings.organizeConsent === true,
+    claude: () => claude.get(),
+    program,
+    env: process.env,
+    trash,
+    log: (event, fields) => log.write(event, fields),
+    emit: (run) => mainWindow?.webContents.send('organize:changed', run),
   })
+  const busyCommitting = () => {
+    if (generations.busy()) throw new Error('Wait: the generated version is being saved.')
+  }
+  handle('organize:get', (subject) => generations.state('organize', text(subject)))
   handle('organize:consent', () => {
     settings.organizeConsent = true
     save()
   })
-  handle('organize:get-run', () => (job?.subject() ? { subject: job.subject()!, started: jobStarted } : undefined))
-  handle('organize:run', async (subject): Promise<OrganizeOutcome> => {
-    const name = text(subject)
-    // Tudo até a reserva de `job` é síncrono: duas chamadas não passam ao mesmo tempo.
-    if (job) throw new Error('Already organizing. Wait for it to finish or cancel it.')
-    if (committing) throw new Error('Wait: the Organized version is being saved.')
-    if (pending) throw new Error(`The new version of "${pending.subject}" is ready but not saved. Open it and try again.`)
-    if (settings.organizeConsent !== true) throw new Error('Confirm the privacy notice first.')
-    // Da mais antiga para a mais nova; Nota ilegível bloqueia, porque não pode ficar de fora em silêncio.
-    const infos = chronological(listNotes(root(), name))
-    if (infos.length === 0) throw new Error('This subject has no notes yet.')
-    const blocked = infos.find((note) => note.unreadable)
-    if (blocked) throw new Error(`Not organized: "${blocked.title}" cannot be read (${blocked.unreadable}).`)
-    const notes = infos.map((note, index) => ({ n: index + 1, title: note.title, created: note.created, body: readNote(root(), name, note.file) }))
-    const block = organizeBlock(notes)
-    if (block.tooLong) throw new Error(`Not organized: ${block.words.toLocaleString('en-US')} words; the limit is ${WORD_LIMIT.toLocaleString('en-US')}. Split the subject.`)
-
-    const current = startJob(name)
-    job = current
-    jobStarted = Date.now()
-    failure = undefined
-    emitRun()
-    try {
-      if ((await claude.get()).status !== 'ready') throw new Error('Claude Code is not ready. Check it above.')
-      const sources = notes.map((note, index) => ({ n: note.n, file: infos[index]!.file, hash: hashNote(note.body) }))
-      const input = organizeInput(name, notes)
-      const { result, call } = await organizeChecked({
-        count: notes.length,
-        call: () => runOrganize({ program, env: process.env, input, signal: current.signal }),
-      })
-      // Renomeado pelo app: o resultado vai para o nome novo; excluído: nada é gravado (a geração já parou).
-      const target = current.subject()
-      if (!target) throw new OrganizeError('stopped', 'The subject was deleted while organizing. Nothing was saved.')
-      const content = renderOrganized({ generated: new Date().toISOString(), model: ORGANIZE_MODEL, sources, result })
-      const staged = stageOrganized(root(), target, content)
-      // Última chance de parar: depois de a anterior ir para a Lixeira, a troca termina.
-      if (!current.beginCommit()) {
-        discardStaged(root(), target, staged)
-        throw current.signal.reason as Error
-      }
-      committing = true
-      try {
-        await commitOrganized(root(), target, staged, trash)
-      } catch (error) {
-        keepPending(target, staged)
-        throw error
-      } finally {
-        committing = false
-      }
-      return { doc: parseOrganized(content), seconds: call.seconds, ...call.usage }
-    } catch (error) {
-      const message = error instanceof OrganizeError ? error.message : GENERIC_FAILURE
-      log.write('organize-failed', { kind: error instanceof OrganizeError ? error.kind : 'error' })
-      if (current.subject()) failure = { subject: current.subject()!, message }
-      throw new Error(message)
-    } finally {
-      current.finish()
-      job = undefined
-      emitRun()
-    }
-  })
-  handle('organize:cancel', () => {
-    // Já trocando: não há o que cancelar, e a pessoa é avisada em vez de achar que parou.
-    if (job && !job.cancel() && !job.signal.aborted) throw new Error('Too late to cancel: the new version is being saved.')
-  })
+  handle('organize:get-run', () => generations.current())
+  handle('organize:run', (subject) => generations.run('organize', text(subject)))
+  // Cancelar vale para a geração em andamento, Versão organizada ou Slides.
+  handle('organize:cancel', () => generations.cancel())
   // Fechar o app (ou a janela cair) mata a geração: nada fica rodando sem janela.
-  app.on('before-quit', () => job?.cancel())
-  handle('organize:save', async () => {
-    if (!pending) return
-    const { subject, staged } = pending
-    committing = true
-    try {
-      await commitOrganized(root(), subject, staged, trash)
-      pending = undefined
-      failure = undefined
-    } catch (error) {
-      if (!existsSync(join(subjectPath(root(), subject), '_generated', staged))) pending = undefined
-      throw error
-    } finally {
-      committing = false
-    }
-  })
+  app.on('before-quit', () => generations.stopForQuit())
+  handle('organize:save', () => generations.save())
+  handle('slides:get', (subject) => generations.state('slides', text(subject)))
+  handle('slides:run', (subject) => generations.run('slides', text(subject)))
+  handle('slides:save', () => generations.save())
   handle('mic:get', () => settings.microphone)
   handle('mic:set', (id) => {
     if (id !== undefined && (typeof id !== 'string' || id.length > 512)) throw new Error('Invalid microphone')
@@ -517,10 +405,7 @@ function start(): void {
     busyCommitting()
     const from = text(subject)
     const renamed = renameSubject(root(), from, text(name))
-    job?.renamed(from, renamed)
-    if (pending?.subject === from) pending.subject = renamed
-    if (failure?.subject === from) failure = { ...failure, subject: renamed }
-    emitRun()
+    generations.renamed(from, renamed)
     return renamed
   })
   handle('notes:delete', (subject, file) => deleteNote(root(), text(subject), text(file), trash))
@@ -528,14 +413,12 @@ function start(): void {
     busyCommitting()
     const name = text(subject)
     await deleteSubject(root(), name, trash)
-    job?.removed(name)
-    if (pending?.subject === name) pending = undefined
-    if (failure?.subject === name) failure = undefined
+    generations.removed(name)
   })
 
   guard(session.defaultSession)
   protocol.handle(APP_SCHEME, serveApp)
-  if (settings.folder) sweepStaged(settings.folder)
+  if (settings.folder) sweepStaged(settings.folder, [ORGANIZED_ENTRY, SLIDES_ENTRY])
   if (settings.folder) watchFolder(settings.folder)
   mainWindow = createMainWindow(settings, save)
 }

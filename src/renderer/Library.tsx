@@ -13,6 +13,7 @@ import { useDictation, type Piece } from './dictation/useDictation'
 import { listMicrophones } from './dictation/capture'
 import { appendPieces } from '../shared/insert'
 import { OrganizedView } from './Organized'
+import { SlidesView } from './Slides'
 import { OrganizeBar } from './OrganizeBar'
 import { useOrganizeRun } from './useOrganizeRun'
 
@@ -85,8 +86,8 @@ export function Library({
   const [saves, setSaves] = useState(0)
   const [deleting, setDeleting] = useState<'note' | 'subject'>()
   const [modelOpen, setModelOpen] = useState(false)
-  // Versão organizada do Assunto no lugar da Nota aberta.
-  const [organized, setOrganized] = useState(false)
+  // Versão organizada ou Slides do Assunto no lugar da Nota aberta.
+  const [panel, setPanel] = useState<'organized' | 'slides'>()
   const editor = useRef(NO_EDITOR)
   const opening = useRef(0)
   const drawers = useDrawers()
@@ -192,7 +193,7 @@ export function Library({
 
   const leaving = (action: (ticket: number) => Promise<void>) => {
     if (!leave()) return
-    setOrganized(false)
+    setPanel(undefined)
     hideDrawer('subjects-drawer')
     hideDrawer('notes-drawer')
     setRenaming(false)
@@ -211,21 +212,21 @@ export function Library({
       await show(name, list[0], ticket)
     })
 
-  const openOrganized = () =>
+  const openPanel = (kind: 'organized' | 'slides') =>
     leaving(async () => {
       setOpen(undefined)
-      setOrganized(true)
+      setPanel(kind)
     })
 
-  // Barra de Organizar: volta para a Versão organizada do Assunto que está gerando.
-  const openOrganizedOf = (name: string) =>
+  // Barra de Organizar ou Slides: volta para a geração do Assunto que está rodando.
+  const openPanelOf = (name: string, kind: 'organized' | 'slides') =>
     leaving(async (ticket) => {
       setSubject(name)
       const list = await window.learnit.listNotes(name)
       if (ticket !== opening.current) return
       setNotes(list)
       setOpen(undefined)
-      setOrganized(true)
+      setPanel(kind)
     })
 
   // Fonte da Versão organizada: abre a Nota, se ainda estiver no Assunto.
@@ -285,7 +286,7 @@ export function Library({
     setSubject(undefined)
     setNotes([])
     setOpen(undefined)
-    setOrganized(false)
+    setPanel(undefined)
     setRenaming(false)
   }
 
@@ -316,7 +317,7 @@ export function Library({
     return () => {
       stale = true
     }
-  }, [subject, notes, run, open, organized, saves])
+  }, [subject, notes, run, open, panel, saves])
 
   useEffect(() => {
     guard.current = {
@@ -583,9 +584,16 @@ export function Library({
         <ul>
           {subject && (
             <li>
-              <button className="item" aria-current={organized} onClick={openOrganized}>
+              <button className="item" aria-current={panel === 'organized'} onClick={() => openPanel('organized')}>
                 <span>Organized version</span>
                 {entryLabel(entry) && <small>{entryLabel(entry)}</small>}
+              </button>
+            </li>
+          )}
+          {subject && (
+            <li>
+              <button className="item" aria-current={panel === 'slides'} onClick={() => openPanel('slides')}>
+                <span>Slides</span>
               </button>
             </li>
           )}
@@ -646,9 +654,10 @@ export function Library({
             </button>
           </div>
         )}
-        {organized && subject && (
+        {panel === 'organized' && subject && (
           <OrganizedView key={subject} subject={subject} flagsDrawer={drawers.flags} onOpenNote={openFile} />
         )}
+        {panel === 'slides' && subject && <SlidesView key={subject} subject={subject} onOpenNote={openFile} />}
         {open && subject && open.note.unreadable && (
           <Unreadable
             key={open.note.file}
@@ -691,7 +700,7 @@ export function Library({
         />
       )}
     </div>
-    {run && <OrganizeBar run={run} onBack={openOrganizedOf} />}
+    {run && <OrganizeBar run={run} onBack={(name, kind) => openPanelOf(name, kind === 'slides' ? 'slides' : 'organized')} />}
     <DictationBar
       view={dictation.view}
       note={aimRef.current?.file.slice(0, -3)}

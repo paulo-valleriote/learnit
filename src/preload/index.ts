@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Api, ClaudeState, DictationInterrupt, ModelState, OrganizeOutcome, OrganizeRun, OrganizeState } from '../shared/api'
+import type { Api, ClaudeState, DictationInterrupt, ModelState, OrganizeOutcome, OrganizeRun, OrganizeState, SlidesOutcome } from '../shared/api'
 
 const api: Api = {
   getTheme: () => ipcRenderer.invoke('theme:get'),
@@ -60,6 +60,9 @@ const api: Api = {
   organize: (subject) => ipcRenderer.invoke('organize:run', subject) as Promise<OrganizeOutcome>,
   cancelOrganize: () => ipcRenderer.invoke('organize:cancel'),
   saveOrganized: () => ipcRenderer.invoke('organize:save'),
+  getSlides: (subject) => ipcRenderer.invoke('slides:get', subject),
+  generateSlides: (subject) => ipcRenderer.invoke('slides:run', subject) as Promise<SlidesOutcome>,
+  saveSlides: () => ipcRenderer.invoke('slides:save'),
   getOrganizeRun: () => ipcRenderer.invoke('organize:get-run'),
   onOrganizeRun: (listener) => {
     const on = (_: unknown, run: OrganizeRun | undefined) => listener(run)

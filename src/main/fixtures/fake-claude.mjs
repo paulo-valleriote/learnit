@@ -4,7 +4,8 @@
 // ou da variável FAKE_CLAUDE_<NOME> em maiúsculas. Opções: output (arquivo com a saída estruturada; ausente = erro), overage (`yes`),
 // args_file e input_file (gravam os argumentos e a entrada padrão), calls (arquivo a que cada chamada acrescenta uma linha),
 // delay_ms (atrasa a resposta), hang (caminho: nunca responde e um neto fica rodando, com o pid dele gravado ali),
-// broken_flag (arquivo: a chamada vem sem saída estruturada e apaga o arquivo), limit (segundos Unix: limite esgotado até lá).
+// broken_flag (arquivo: a chamada vem sem saída estruturada e apaga o arquivo), limit (segundos Unix: limite esgotado até lá),
+// output_redo (arquivo: saída da repetição de um slide, quando o schema é só `svg`).
 // O e-mail é um valor de teste: o app nunca pode mostrá-lo nem guardá-lo.
 import { spawn } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -56,7 +57,10 @@ if (args.includes('-p')) {
         process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: 'texto solto' }) + '\n')
         return
       }
-      const structured = JSON.parse(readFileSync(opt('output'), 'utf8'))
+      // Repetição de um slide (schema só com `svg`) lê `output_redo`, se houver; o resto lê `output`.
+      const schema = args[args.indexOf('--json-schema') + 1] ?? ''
+      const file = !schema.includes('"slides"') && opt('output_redo') ? opt('output_redo') : opt('output')
+      const structured = JSON.parse(readFileSync(file, 'utf8'))
       process.stdout.write(JSON.stringify({ type: 'result', is_error: false, structured_output: structured }) + '\n')
     }
     const delay = Number(opt('delay_ms') ?? 0)
