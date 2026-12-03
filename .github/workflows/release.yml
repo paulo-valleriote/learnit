@@ -87,6 +87,6 @@ jobs:
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.check-tag.outputs.prerelease }}
         run: |
-          flags=(--draft --verify-tag --title "learn it $TAG" --notes "Draft: review, then publish. Installer, SHA256SUMS.txt and build provenance attached.")
+          flags=(--draft --verify-tag --title "learn it $TAG" --notes "Draft for review; publish by hand. To check the installer: compare its SHA-256 with SHA256SUMS.txt, then run gh attestation verify <installer> --repo paulo-valleriote/learnit (see README).")
           [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
           gh release create "$TAG" "${flags[@]}" release/learnit-setup-*.exe release/SHA256SUMS.txt

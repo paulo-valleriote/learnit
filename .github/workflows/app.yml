@@ -76,7 +76,7 @@ jobs:
         run: |
           $exe = @(Get-ChildItem "$env:LOCALAPPDATA\Programs\*\learn it.exe")
           $dir = Split-Path $exe[0].FullName
-          foreach ($f in "resources\engine\whisper-server.exe", "resources\engine\vcruntime140.dll", "resources\THIRD_PARTY_NOTICES.md", "LICENSES.chromium.html") {
+          foreach ($f in "resources\engine\whisper-server.exe", "resources\engine\vcruntime140.dll", "resources\engine\vcruntime140_1.dll", "resources\engine\msvcp140.dll", "resources\engine\vcomp140.dll", "resources\engine\LICENSE-whisper.cpp.txt", "resources\THIRD_PARTY_NOTICES.md", "resources\THIRD_PARTY_NOTICES.txt", "LICENSES.chromium.html") {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "faltou no instalado: $f" }
           }
           ./scripts/smoke-engine.ps1 -Engine (Join-Path $dir "resources\engine\whisper-server.exe") -Model (Join-Path $env:GITHUB_WORKSPACE "dist/test-model.bin")

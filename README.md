@@ -9,9 +9,17 @@ Two AI actions, both optional: **Organize** (an organized version of a subject, 
 - Dictation is in Portuguese only. Its model (about 514 MB) is downloaded on first use, after you confirm.
 - The AI actions use the Claude Code installed on your computer, with your own account. Without it, they are unavailable.
 
+## About the Claude Code integration
+
+- learn it is not affiliated with Anthropic.
+- Anthropic has not confirmed this use of Claude Code.
+- Each person uses their own Claude account; learn it has no account of its own.
+- This may stop working at any time, for example if Claude Code or the account terms change.
+- Content protection in the AI actions depends on the model. It is not a guarantee.
+
 ## Install
 
-Download `learnit-setup-<version>.exe` from [GitHub Releases](https://github.com/paulo-valleriote/learnit/releases). Releases start as drafts and are published by hand, so a release you see is one the author has checked.
+Download `learnit-setup-<version>.exe` from [GitHub Releases](https://github.com/paulo-valleriote/learnit/releases). GitHub Releases is the only place the app is distributed. Releases start as drafts and are published by hand, so a release you see is one the author has checked.
 
 - The installer is not code-signed. Windows SmartScreen may warn you, and Smart App Control may block it.
 - It installs per user, in `%LOCALAPPDATA%`; no administrator rights.
@@ -28,7 +36,7 @@ gh attestation verify .\learnit-setup-<version>.exe --repo paulo-valleriote/lear
 
 ## Licenses
 
-learn it is MIT licensed; see [LICENSE](LICENSE). The components it distributes (Electron, whisper.cpp and the others) and their licenses are listed in `THIRD_PARTY_NOTICES.md`, which opens from **Help > Licenses** in the app.
+learn it is MIT licensed; see [LICENSE](LICENSE). The components it distributes (Electron, whisper.cpp and the others) and their licenses are listed in `THIRD_PARTY_NOTICES.md`, which opens from **Help > Licenses** in the app (as `THIRD_PARTY_NOTICES.txt`, next to the `.md` copy).
 
 ## Development
 

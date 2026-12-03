@@ -3,10 +3,10 @@ import { licensesFile } from './licenses'
 
 describe('licensesFile (spec, seção 13: item Licenses no menu de ajuda)', () => {
   it('instalado, o arquivo fica nos recursos do app', () => {
-    expect(licensesFile(true, '/app/resources', '/repo')).toBe('/app/resources/THIRD_PARTY_NOTICES.md')
+    expect(licensesFile(true, '/app/resources', '/repo')).toBe('/app/resources/THIRD_PARTY_NOTICES.txt')
   })
 
   it('em desenvolvimento, o arquivo gerado fica em dist', () => {
-    expect(licensesFile(false, '/app/resources', '/repo')).toBe('/repo/dist/THIRD_PARTY_NOTICES.md')
+    expect(licensesFile(false, '/app/resources', '/repo')).toBe('/repo/dist/THIRD_PARTY_NOTICES.txt')
   })
 })
