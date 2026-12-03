@@ -380,12 +380,15 @@ export function Library({
   }
 
   const remove = async () => {
-    // Apagar com ditado em curso: para o microfone e descarta o texto que ainda não entrou (a confirmação avisa).
-    if (dictation.busy()) {
+    // Apagar a Nota ou o Assunto que recebe o ditado: para o microfone e descarta o texto que ainda não entrou (a confirmação avisa).
+    if (dictatingHere()) {
       aimRef.current = undefined
       held.current = []
-      await dictation.stop()
+      dictation.cancel()
     }
+    // Trechos que entraram com a confirmação aberta são gravados antes: nada fica pendente numa Nota que vai sumir,
+    // senão a conferência do disco os recriaria como `(conflict)`.
+    if (!editor.current.flush()) throw new Error('Not deleted: the note could not be saved first.')
     if (deleting === 'note') {
       await window.learnit.deleteNote(subject!, open!.note.file)
       removeOpen(open!.note.file)
@@ -410,7 +413,8 @@ export function Library({
   const dictatingHere = () =>
     dictation.busy() &&
     !!aimRef.current &&
-    (deleting === 'note' ? aimRef.current.file === open?.note.file : aimRef.current.subject === subject)
+    aimRef.current.subject === subject &&
+    (deleting === 'subject' || aimRef.current.file === open?.note.file)
 
   return (
     <>

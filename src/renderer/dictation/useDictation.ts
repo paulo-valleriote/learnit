@@ -101,6 +101,17 @@ export function useDictation({
     await settle()
   }
 
+  // Cancela a sessão: para o microfone e descarta o que falta, sem entregar nem gravar nada (Nota ou Assunto apagados).
+  const cancel = () => {
+    const current = session.current
+    if (!current) return
+    current.mic?.close()
+    current.mic = undefined
+    current.queue.clear()
+    session.current = undefined
+    update({ phase: 'idle', level: 0, left: 0, notice: undefined, failed: undefined })
+  }
+
   const start = async (microphone?: string): Promise<void> => {
     if (session.current) return
     const queue = createOrderedQueue<Job, string>({
@@ -186,6 +197,8 @@ export function useDictation({
     view,
     start,
     stop: () => stop(),
+    /** Para sem entregar o que falta. */
+    cancel,
     toggle,
     /** Segue com a fila: repete o trecho parado. */
     retry: () => {

@@ -86,4 +86,22 @@ describe('createOrderedQueue', () => {
     await tick()
     expect(queue.remaining()).toBe(0)
   })
+
+  it('"clear" (sessão cancelada) descarta o que falta e não entrega mais nada', async () => {
+    const done: string[] = []
+    const queue = createOrderedQueue<string, string>({
+      run: async (item) => {
+        await tick()
+        return item
+      },
+      onResult: (item) => done.push(item),
+      onHalt: () => {},
+    })
+    queue.push('a')
+    queue.push('b')
+    queue.clear()
+    await queue.idle()
+    expect(done).toEqual([])
+    expect(queue.remaining()).toBe(0)
+  })
 })

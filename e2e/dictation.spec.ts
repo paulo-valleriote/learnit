@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, truncate, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -58,8 +58,6 @@ test.afterAll(async () => {
 
 const text = () => page.getByRole('textbox', { name: 'Note text' })
 // Capturas só da janela do app (page.screenshot), copiadas para o Showcase depois do teste.
-const shots = resolve('shots')
-test.beforeAll(async () => mkdir(shots, { recursive: true }))
 
 test('Ditado: trechos em ordem, parágrafo na pausa longa, Ctrl+D para e Ctrl+Z desfaz um trecho', async () => {
   await page.getByRole('button', { name: 'Saga' }).click()
@@ -68,7 +66,7 @@ test('Ditado: trechos em ordem, parágrafo na pausa longa, Ctrl+D para e Ctrl+Z 
   await expect(page.getByRole('status').filter({ hasText: 'Dictating' })).toBeVisible()
   await expect(text()).toHaveValue(/^Trecho 1\. Trecho 2\.\n\nTrecho 3\./, { timeout: 30_000 })
   await expect(page.locator('.insert-mark')).toBeVisible()
-  await page.screenshot({ path: join(shots, 'dictation-running.png') })
+  await page.screenshot({ path: test.info().outputPath('dictation-running.png') })
 
   await page.getByRole('button', { name: 'Stop dictation' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Finishing' })).toHaveCount(0, { timeout: 30_000 })
@@ -98,6 +96,111 @@ test('Ditado com Ctrl+D na Nota aberta acrescenta ao texto que já existe', asyn
 test('Configurações mostram o microfone escolhido e o atalho', async () => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('combobox', { name: 'Microphone' })).toHaveValue('')
-  await page.screenshot({ path: join(shots, 'settings-microphone.png') })
+  await page.screenshot({ path: test.info().outputPath('settings-microphone.png') })
   await page.keyboard.press('Escape')
+})
+
+// Microfone de teste: guarda a captura para o teste derrubá-la como se o USB tivesse saído.
+const keepMicrophone = () =>
+  page.evaluate(() => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    const kept: MediaStream[] = []
+    ;(window as unknown as { __mics: MediaStream[] }).__mics = kept
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      const stream = await getUserMedia(constraints)
+      kept.push(stream)
+      return stream
+    }
+  })
+const dropMicrophone = () =>
+  page.evaluate(() => {
+    const kept = (window as unknown as { __mics: MediaStream[] }).__mics
+    kept.at(-1)!.getAudioTracks().forEach((track) => track.dispatchEvent(new Event('ended')))
+  })
+const dictating = () => page.getByRole('status').filter({ hasText: 'Dictating' })
+const notesIn = async (subject: string) => {
+  const files = await readdir(join(notes, subject))
+  return Promise.all(files.map(async (file) => readFile(join(notes, subject, file), 'utf8')))
+}
+
+test('microfone cai no meio: para, mantém o que foi captado e avisa', async () => {
+  await keepMicrophone()
+  await page.getByRole('button', { name: 'Saga', exact: true }).click()
+  await page.getByRole('button', { name: '+ Note' }).click()
+  await page.getByRole('button', { name: 'Dictate' }).click()
+  await expect(text()).toHaveValue(/Trecho \d+\./, { timeout: 30_000 })
+  await dropMicrophone()
+
+  await expect(page.getByRole('status').filter({ hasText: 'microphone was disconnected' })).toBeVisible()
+  await expect(dictating()).toHaveCount(0)
+  await expect(text()).toHaveValue(/Trecho \d+\./)
+  await page.screenshot({ path: test.info().outputPath('microphone-dropped.png') })
+})
+
+test('trocar de Nota no meio do Ditado: o texto que chega depois entra no fim da Nota de origem', async () => {
+  await page.getByRole('button', { name: 'Saga', exact: true }).click()
+  await expect(text()).toBeVisible()
+  const origin = await text().inputValue()
+  await page.getByRole('button', { name: 'Dictate' }).click()
+  await expect(dictating()).toBeVisible()
+  await page.getByRole('button', { name: '+ Note' }).click()
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(/^\d{4}-\d\d-\d\d /)
+  await expect(dictating()).toBeVisible()
+  // O microfone falso leva ~1,5 s para fechar o primeiro trecho: espera ele passar pelo motor antes de parar.
+  await page.waitForTimeout(3000)
+  await page.getByRole('button', { name: 'Stop dictation' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Finishing' })).toHaveCount(0, { timeout: 30_000 })
+
+  // A Nota de origem ficou para trás: o texto ditado entrou no arquivo dela, depois do que já tinha.
+  // O arquivo tem frontmatter: o texto de origem aparece e o ditado chegado depois vem em seguida.
+  const grown = (body: string) => {
+    const at = body.indexOf(origin)
+    return at >= 0 && body.slice(at + origin.length).trim().length > 0
+  }
+  await expect.poll(async () => (await notesIn('Saga')).some(grown)).toBe(true)
+})
+
+test('apagar a Nota que recebe o Ditado para o microfone, descarta o pendente e avisa na confirmação', async () => {
+  await page.getByRole('button', { name: 'Saga', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible()
+  const previous = await page.getByRole('textbox', { name: 'Title' }).inputValue()
+  await page.getByRole('button', { name: '+ Note' }).click()
+  // O título anterior também é uma data: espera o da Nota nova.
+  await expect(page.getByRole('textbox', { name: 'Title' })).not.toHaveValue(previous)
+  const before = (await readdir(join(notes, 'Saga'))).length
+  const deleted = await page.getByRole('textbox', { name: 'Title' }).inputValue()
+  // A Lixeira de verdade é do Windows; o teste só remove o arquivo.
+  await app.evaluate(({ shell }) => {
+    const { rm } = process.getBuiltinModule('node:fs/promises')
+    shell.trashItem = (path) => rm(path, { recursive: true })
+  })
+  await page.getByRole('button', { name: 'Dictate' }).click()
+  await expect(text()).toHaveValue(/Trecho \d+\./, { timeout: 30_000 })
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('Dictation in progress stops')
+  await page.screenshot({ path: test.info().outputPath('delete-while-dictating.png') })
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await expect(dictating()).toHaveCount(0)
+  // Sai a Nota apagada; a vizinha abre no lugar dela.
+  await expect(page.getByRole('textbox', { name: 'Title' })).not.toHaveValue(deleted)
+  expect(await readdir(join(notes, 'Saga'))).toHaveLength(before - 1)
+})
+
+// Último teste do arquivo: fechar com o Ditado em curso pergunta; "Wait" espera o fim e fecha sozinho com o texto gravado.
+test('fechar durante o Ditado pergunta; "Wait" espera o fim, grava e fecha', async () => {
+  await page.getByRole('button', { name: 'Saga', exact: true }).click()
+  await page.getByRole('button', { name: '+ Note' }).click()
+  await page.getByRole('button', { name: 'Dictate' }).click()
+  await expect(text()).toHaveValue(/Trecho \d+\./, { timeout: 30_000 })
+  const closed = app.waitForEvent('close')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close())
+  await expect(page.getByRole('dialog')).toContainText('Dictation is still running')
+  await page.screenshot({ path: test.info().outputPath('close-while-dictating.png') })
+  await page.getByRole('dialog').getByRole('button', { name: 'Wait' }).click()
+  await expect(dictating()).toBeVisible()
+  await page.getByRole('button', { name: 'Stop dictation' }).click()
+  await closed
+  expect((await notesIn('Saga')).some((body) => /Trecho \d+\./.test(body))).toBe(true)
 })
