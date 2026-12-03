@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { BrowserWindow, session } from 'electron'
+import { lockContents } from './security'
 import { pdfWindowPrefs } from './slides-pdf'
 
 export async function renderPdf(htmlFile: string): Promise<Buffer> {
@@ -19,6 +20,8 @@ export async function renderPdf(htmlFile: string): Promise<Buffer> {
 
   const window = new BrowserWindow({ show: false, width: 1280, height: 720, webPreferences: pdfWindowPrefs(partition) })
   try {
+    // Sem navegação nem janela nova (spec, seção 10), mesmo que o contexto geral não tenha passado por aqui.
+    lockContents(window.webContents)
     await window.loadURL(fileUrl)
     return await window.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true })
   } finally {

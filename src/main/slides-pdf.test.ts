@@ -57,10 +57,13 @@ describe('pdfHtml', () => {
     expect(html).not.toMatch(/<svg[\s>]/)
   })
 
-  it('sem script, e com CSP própria que não libera nada além de imagens data:', () => {
+  it('sem script, e com CSP da spec: nada de rede, só imagens data: e o estilo desta página', () => {
     expect(html).not.toContain('<script')
     expect(html).toContain("default-src 'none'")
     expect(html).toContain('img-src data:')
+    expect(html).toContain("connect-src 'none'")
+    expect(html).toMatch(/style-src 'sha256-[A-Za-z0-9+/=]+'/)
+    expect(html).not.toContain('unsafe')
   })
 
   it('tamanho da página no CSS, 1280×720, e quebra depois de cada uma', () => {
@@ -71,17 +74,21 @@ describe('pdfHtml', () => {
 
 describe('exportSlidesPdf', () => {
   const pdf = Buffer.from('%PDF-1.4 teste')
+  const DEST = '/tmp/destino/Saga.pdf'
 
   function deps(overrides: Partial<Parameters<typeof exportSlidesPdf>[1]> = {}) {
     return {
-      choose: vi.fn(async () => '/tmp/destino/Saga.pdf' as string | undefined),
+      choose: vi.fn(async () => DEST as string | undefined),
       render: vi.fn(async () => pdf),
       tempDir: vi.fn(async () => '/tmp/learnit-pdf-x'),
       write: vi.fn(async () => {}),
+      rename: vi.fn(async () => {}),
       remove: vi.fn(async () => {}),
+      track: vi.fn(),
       ...overrides,
     }
   }
+  const partialOf = (d: ReturnType<typeof deps>) => vi.mocked(d.track).mock.calls[0]![0]!.partial
 
   it('cancelado no diálogo: nada é montado nem gravado', async () => {
     const d = deps({ choose: vi.fn(async () => undefined) })
@@ -91,24 +98,53 @@ describe('exportSlidesPdf', () => {
     expect(d.write).not.toHaveBeenCalled()
   })
 
-  it('grava o PDF no caminho escolhido e apaga a pasta temporária', async () => {
+  it('sem páginas, não há PDF: erro claro, nada é montado', async () => {
     const d = deps()
-    expect(await exportSlidesPdf(['A'], d)).toEqual({ saved: '/tmp/destino/Saga.pdf' })
-    expect(d.write).toHaveBeenCalledWith('/tmp/destino/Saga.pdf', pdf)
+    await expect(exportSlidesPdf([], d)).rejects.toThrow('No slides to export')
+    expect(d.tempDir).not.toHaveBeenCalled()
+  })
+
+  it('grava um arquivo parcial ao lado do destino e só então troca pelo PDF pronto', async () => {
+    const d = deps()
+    expect(await exportSlidesPdf(['A'], d)).toEqual({ saved: DEST })
+    const partial = partialOf(d)
+    expect(partial.startsWith(`${DEST}.`)).toBe(true)
+    expect(d.write).toHaveBeenCalledWith(partial, pdf)
+    expect(d.rename).toHaveBeenCalledWith(partial, DEST)
     expect(d.remove).toHaveBeenCalledWith('/tmp/learnit-pdf-x')
   })
 
-  it('falha ao renderizar: o erro sobe, o destino não é gravado e a pasta temporária é apagada', async () => {
+  it('nunca grava direto no destino, então um PDF existente só é trocado por inteiro', async () => {
+    const d = deps()
+    await exportSlidesPdf(['A'], d)
+    expect(d.write).not.toHaveBeenCalledWith(DEST, expect.anything())
+  })
+
+  it('falha ao renderizar: o erro sobe, o destino não muda e parcial e temporários são apagados', async () => {
     const d = deps({ render: vi.fn(async () => { throw new Error('impressão falhou') }) })
     await expect(exportSlidesPdf(['A'], d)).rejects.toThrow('impressão falhou')
-    expect(d.write).not.toHaveBeenCalledWith('/tmp/destino/Saga.pdf', expect.anything())
+    expect(d.rename).not.toHaveBeenCalled()
+    expect(d.remove).toHaveBeenCalledWith(partialOf(d))
     expect(d.remove).toHaveBeenCalledWith('/tmp/learnit-pdf-x')
   })
 
-  it('falha ao gravar também apaga a pasta temporária', async () => {
-    const d = deps({ write: vi.fn(async () => { throw new Error('disco cheio') }) })
+  it('falha ao gravar o parcial também apaga o que ficou', async () => {
+    const d = deps({ write: vi.fn(async (path: string) => { if (path.endsWith('.partial')) throw new Error('disco cheio') }) })
     await expect(exportSlidesPdf(['A'], d)).rejects.toThrow('disco cheio')
+    expect(d.remove).toHaveBeenCalledWith(partialOf(d))
     expect(d.remove).toHaveBeenCalledWith('/tmp/learnit-pdf-x')
+  })
+
+  it('falha ao apagar o temporário não vira erro de um PDF já salvo', async () => {
+    const d = deps({ remove: vi.fn(async () => { throw new Error('em uso') }) })
+    expect(await exportSlidesPdf(['A'], d)).toEqual({ saved: DEST })
+  })
+
+  it('informa a pasta e o parcial em uso, e limpa a informação ao terminar (para fechar o app no meio)', async () => {
+    const d = deps()
+    await exportSlidesPdf(['A'], d)
+    expect(d.track).toHaveBeenNthCalledWith(1, { dir: '/tmp/learnit-pdf-x', partial: partialOf(d) })
+    expect(vi.mocked(d.track).mock.calls.at(-1)).toEqual([undefined])
   })
 
   it('o HTML que a janela abre é o da lista de páginas, num arquivo da pasta temporária', async () => {

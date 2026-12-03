@@ -192,7 +192,18 @@ test('apresentar: setas e espaço avançam, clique avança, Esc sai', async () =
   await page.screenshot({ path: test.info().outputPath('slides-apresentacao-revisao.png') })
   await page.keyboard.press('ArrowLeft')
   await expect(show.getByRole('img')).toHaveAttribute('alt', 'Slide 3 of 5')
+  // Tela cheia de verdade, e Ctrl+D (atalho do app) não dispara enquanto a apresentação está aberta.
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true)
+  await page.keyboard.press('Control+d')
+  await expect(show.getByRole('img')).toHaveAttribute('alt', 'Slide 3 of 5')
   await page.keyboard.press('Escape')
+  await expect(show).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false)
+
+  // Sair da tela cheia por fora (o sistema) também fecha a apresentação.
+  await page.getByRole('button', { name: 'Present', exact: true }).click()
+  await expect(show).toBeVisible()
+  await page.evaluate(() => document.exitFullscreen())
   await expect(show).toHaveCount(0)
 })
 
@@ -208,6 +219,9 @@ test('exportar PDF: revisão em duas páginas, com o diálogo de salvar (cancela
   const pdf = await readFile(PDF_OUT())
   expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
   expect(pdfPages(pdf)).toBe(5)
+  // Sem sobras: nem parcial ao lado do destino, nem pasta temporária.
+  expect((await readdir(media)).filter((name) => name.endsWith('.partial'))).toEqual([])
+  expect((await readdir(tmpdir())).filter((name) => name.startsWith('learnit-pdf-'))).toEqual([])
   // Cópia para conferir o PDF à mão: fica na pasta de saída deste teste.
   await copyFile(PDF_OUT(), test.info().outputPath('slides-cinco-paginas.pdf'))
 })

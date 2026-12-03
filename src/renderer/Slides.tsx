@@ -37,7 +37,9 @@ function NoteLinks({ numbers, fileOf, onOpen }: { numbers: number[]; fileOf: (n:
 export function SlidesView({ subject, onOpenNote }: Props) {
   const gen = useGeneration<SlidesDoc>('slides', subject)
   const [presenting, setPresenting] = useState<SlidePages>()
-  const [exported, setExported] = useState<string>()
+  // Um por vez: Apresentar e Exportar ficam desligados enquanto o outro trabalha.
+  const [busy, setBusy] = useState<'present' | 'export'>()
+  const [notice, setNotice] = useState<{ kind: 'status' | 'error'; text: string }>()
   const doc = gen.state?.doc
   const readable = doc && !doc.broken
   const fileOf = (n: number) => doc?.sources.find((source) => source.n === n)?.file
@@ -45,14 +47,33 @@ export function SlidesView({ subject, onOpenNote }: Props) {
   const shown = readable ? doc.slides.length - invalid : 0
 
   const present = async () => {
-    setExported(undefined)
-    setPresenting(await window.learnit.slidePages(subject))
+    if (busy) return
+    setBusy('present')
+    setNotice(undefined)
+    try {
+      const pages = await window.learnit.slidePages(subject)
+      if (pages.pages.length === 0) setNotice({ kind: 'error', text: 'There are no slides to present.' })
+      else setPresenting(pages)
+    } catch {
+      setNotice({ kind: 'error', text: "Couldn't prepare the slides for presentation." })
+    } finally {
+      setBusy(undefined)
+    }
   }
   const exportPdf = async () => {
-    setExported(undefined)
-    const outcome = await window.learnit.exportSlides(subject)
-    if ('saved' in outcome) setExported('PDF saved.')
+    if (busy) return
+    setBusy('export')
+    setNotice(undefined)
+    try {
+      const outcome = await window.learnit.exportSlides(subject)
+      if ('saved' in outcome) setNotice({ kind: 'status', text: 'PDF saved.' })
+    } catch {
+      setNotice({ kind: 'error', text: "Couldn't save the PDF. Try again." })
+    } finally {
+      setBusy(undefined)
+    }
   }
+  const failedToPresent = () => setNotice({ kind: 'error', text: "Couldn't enter full screen, so the presentation didn't start." })
 
   return (
     <section className="slides" aria-label="Slides">
@@ -68,9 +89,13 @@ export function SlidesView({ subject, onOpenNote }: Props) {
       {readable && doc.recusa && <p className="omitted">Part omitted by content policy: {doc.recusa}</p>}
       {readable && shown > 0 && (
         <div className="slides-actions">
-          <button onClick={present}>Present</button>
-          <button onClick={exportPdf}>Export PDF</button>
-          {exported && <span role="status">{exported}</span>}
+          <button onClick={present} disabled={busy !== undefined}>
+            Present
+          </button>
+          <button onClick={exportPdf} disabled={busy !== undefined}>
+            Export PDF
+          </button>
+          {notice && <span role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</span>}
           {invalid > 0 && (
             <p className="skipped" role="note">
               {invalid} Invalid {invalid === 1 ? 'slide' : 'slides'} will be skipped in the presentation and the PDF.
@@ -78,7 +103,9 @@ export function SlidesView({ subject, onOpenNote }: Props) {
           )}
         </div>
       )}
-      {presenting && <Presenter pages={presenting.pages} onExit={() => setPresenting(undefined)} />}
+      {presenting && (
+        <Presenter pages={presenting.pages} onExit={() => setPresenting(undefined)} onError={failedToPresent} />
+      )}
       {readable && (
         <div className="slides-body">
           <ol className="slide-grid">

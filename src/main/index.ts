@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, watch, type FSWatcher } from 'node:fs'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { existsSync, mkdirSync, readFileSync, rmSync, watch, type FSWatcher } from 'node:fs'
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { extname, join } from 'node:path'
 import {
@@ -97,6 +97,9 @@ async function choosePdf(subject: string): Promise<string | undefined> {
   return result.canceled || !result.filePath ? undefined : result.filePath
 }
 let mainWindow: BrowserWindow | undefined
+// PDF em andamento: pasta temporária e parcial, para o fechamento do app não deixar nada para trás.
+let pdfJob: { dir: string; partial: string } | undefined
+let pdfBusy = false
 // Fechar pede confirmação na interface; depois dela, a janela fecha de verdade.
 let closing = false
 let watcher: FSWatcher | undefined
@@ -402,17 +405,36 @@ function start(): void {
     return doc
   }
   handle('slides:pages', (subject) => slidePages(slidesOf(text(subject))))
+  // Um PDF por vez: sem segundo diálogo de salvar enquanto o primeiro não termina.
   handle('slides:export', async (subject) => {
-    const name = text(subject)
-    const { pages } = slidePages(slidesOf(name))
-    if (pages.length === 0) throw new Error('No slides to export')
-    return exportSlidesPdf(pages, {
-      choose: () => choosePdf(name),
-      tempDir: () => mkdtemp(join(app.getPath('temp'), 'learnit-pdf-')),
-      render: renderPdf,
-      write: (path, data) => writeFile(path, data),
-      remove: (dir) => rm(dir, { recursive: true, force: true }),
-    })
+    if (pdfBusy) throw new Error('Wait: a PDF is already being saved.')
+    pdfBusy = true
+    try {
+      const name = text(subject)
+      const { pages } = slidePages(slidesOf(name))
+      return await exportSlidesPdf(pages, {
+        choose: () => choosePdf(name),
+        tempDir: () => mkdtemp(join(app.getPath('temp'), 'learnit-pdf-')),
+        render: renderPdf,
+        write: (path, data) => writeFile(path, data, { flag: 'wx' }),
+        rename: (from, to) => rename(from, to),
+        remove: (path) => rm(path, { recursive: true, force: true }),
+        track: (job) => (pdfJob = job),
+      })
+    } finally {
+      pdfBusy = false
+    }
+  })
+  // Fechar o app no meio da exportação: parcial e pasta temporária saem agora, de forma síncrona.
+  app.on('before-quit', () => {
+    if (!pdfJob) return
+    for (const path of [pdfJob.partial, pdfJob.dir]) {
+      try {
+        rmSync(path, { recursive: true, force: true })
+      } catch {
+        // Sem como apagar agora; a pasta temporária do sistema fica para a limpeza dele.
+      }
+    }
   })
   handle('mic:get', () => settings.microphone)
   handle('mic:set', (id) => {

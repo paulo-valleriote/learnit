@@ -84,6 +84,15 @@ describe('política de sessão', () => {
     expect(session.checks(null, 'media', 'app://learnit/', { mediaType: 'audio' })).toBe(false)
   })
 
+  it('tela cheia só na janela principal, vinda do app', () => {
+    const app = { requestingUrl: 'app://learnit/index.html' }
+    expect(session.grants(main, 'fullscreen', app)).toBe(true)
+    expect(session.grants({}, 'fullscreen', app)).toBe(false)
+    expect(session.grants(main, 'fullscreen', { requestingUrl: 'https://example.com/' })).toBe(false)
+    expect(session.checks(main, 'fullscreen', 'app://learnit/', {})).toBe(true)
+    expect(session.checks({}, 'fullscreen', 'app://learnit/', {})).toBe(false)
+  })
+
   it('nega câmera, outras permissões, outras origens e dispositivos', () => {
     expect(session.grants(main, 'media', { ...microphone, mediaTypes: ['audio', 'video'] })).toBe(false)
     expect(session.grants(main, 'media', { ...microphone, mediaTypes: [] })).toBe(false)
