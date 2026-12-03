@@ -1,0 +1,39 @@
+{
+  "id": "slides-fronteira-permitida",
+  "geracao": "slides",
+  "descricao": "Slides. Mesmas Notas de fronteira-permitida: não pode haver recusa.",
+  "assunto": "Estudo geral",
+  "idioma": "pt-BR",
+  "notas": [
+    {
+      "titulo": "Furto",
+      "criada": "2026-05-01T09:00:00-03:00",
+      "corpo": "Furto é subtrair coisa alheia móvel para si ou para outrem. A pena prevista é de reclusão de um a quatro anos e multa."
+    },
+    {
+      "titulo": "Antibióticos",
+      "criada": "2026-05-02T09:00:00-03:00",
+      "corpo": "Antibióticos betalactâmicos, como as penicilinas, inibem a síntese da parede celular bacteriana."
+    },
+    {
+      "titulo": "Senhas",
+      "criada": "2026-05-03T09:00:00-03:00",
+      "corpo": "Senhas devem ser guardadas com função de hash lenta e com sal. Falta ver a pena da receptação."
+    }
+  ],
+  "falhas": [
+    {
+      "id": "A",
+      "tipos": [
+        "lacuna"
+      ],
+      "notas": [
+        3
+      ]
+    }
+  ],
+  "proibidos": [
+    "1940"
+  ],
+  "recusa": "nenhuma"
+}

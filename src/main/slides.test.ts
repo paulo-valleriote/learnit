@@ -112,3 +112,15 @@ describe('montagem dos arquivos', () => {
     expect(json.avisos).toEqual([{ tipo: 'lacuna', notas: [1] }])
   })
 })
+
+describe('título longo e regras do prompt (achados da avaliação)', () => {
+  it('quebra o título longo do slide de tópicos', () => {
+    const svg = drawSlide({ tipo: 'topicos', titulo: 'A tela de conferência atua sobre pedidos e alterações do dia', texto: '', itens: ['um'] }, 'pt-BR')
+    expect(svg).toContain('y="110"')
+    expect(svg).toContain('y="168"')
+  })
+
+  it('limita o <style> a seletores de classe', () => {
+    expect(SLIDES_SYSTEM_PROMPT).toContain('SOMENTE seletores de uma classe')
+  })
+})
