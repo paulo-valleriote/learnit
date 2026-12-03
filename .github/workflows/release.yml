@@ -1,20 +1,30 @@
 name: Release
 
-# Só tag v*. Sai um rascunho: quem publica é o autor, depois de conferir.
+# Todo push em main garante que a versão do package.json tem release: se não houver, cria a tag
+# v<versão> nesse commit e sai um rascunho com o instalador. Quem publica é o autor, depois de conferir.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions: {}
 
+# Um release por vez: dois pushes seguidos não criam a mesma tag duas vezes.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  check-tag:
+  version:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: read
+      contents: write
     outputs:
-      prerelease: ${{ steps.tag.outputs.prerelease }}
+      tag: ${{ steps.version.outputs.tag }}
+      build: ${{ steps.version.outputs.build }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,14 +35,41 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - id: tag
-        run: node scripts/release-tag.mjs "$GITHUB_REF_NAME"
+      - id: version
         env:
-          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          # Confere SemVer e a versão mínima; grava prerelease em GITHUB_OUTPUT.
+          node scripts/release-tag.mjs "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          # Já existe release (rascunho ou publicada) para a versão: nada a fazer.
+          releases=$(gh api --paginate "repos/$REPO/releases" --jq '.[].tag_name')
+          if grep -qxF "$tag" <<< "$releases"; then
+            echo "Já existe release $tag; nada a fazer."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Sem release: a tag, se já existir, precisa apontar para este commit.
+          if existing=$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null); then
+            if [ "$existing" != "$SHA" ]; then
+              echo "::error::a tag $tag aponta para $existing, não para $SHA. Apague a tag e faça um push em main."
+              exit 1
+            fi
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" > /dev/null
+            echo "Tag $tag criada em $SHA."
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
 
   # Mesmas checagens e o mesmo instalador do CI, antes de qualquer publicação.
   app:
-    needs: check-tag
+    needs: version
+    if: needs.version.outputs.build == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/app.yml
@@ -69,7 +106,8 @@ jobs:
           if-no-files-found: error
 
   draft:
-    needs: [check-tag, files]
+    needs: [version, files]
+    if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -81,11 +119,13 @@ jobs:
           path: release
 
       # Rascunho: só o autor publica. Pré-release enquanto a versão for 0.x.
+      # GH_REPO: o job não faz checkout, então o gh não consegue descobrir o repositório sozinho.
       - name: Rascunho no GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          PRERELEASE: ${{ needs.check-tag.outputs.prerelease }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           flags=(--draft --verify-tag --title "learn it $TAG" --notes "Draft for review; publish by hand. To check the installer: compare its SHA-256 with SHA256SUMS.txt, then run gh attestation verify <installer> --repo paulo-valleriote/learnit (see README).")
           [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)

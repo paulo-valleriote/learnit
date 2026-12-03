@@ -4,9 +4,9 @@ How a version gets out, and what has to be checked by hand before it does. Spec:
 
 ## How a release is made
 
-1. Set `version` in `package.json` (SemVer, starting at `0.1.0`).
-2. Push a tag `v<version>`, for example `v0.1.0`. The tag must match `package.json`; otherwise the release workflow fails before anything is built.
-3. `.github/workflows/release.yml` runs the same checks and installer build as the CI (`app.yml`, which includes the engine from `engine.yml`), then creates a **draft** GitHub Release with:
+1. Set `version` in `package.json` (SemVer, starting at `0.1.0`) in a pull request, like any change. There is no tag to create by hand.
+2. When the change reaches `main`, `.github/workflows/release.yml` checks whether a release exists for `v<version>`. If not, it creates the tag `v<version>` on that commit. A push to `main` with the release already in place does nothing.
+3. The same workflow runs the same checks and installer build as the CI (`app.yml`, which includes the engine from `engine.yml`), then creates a **draft** GitHub Release with:
    - `learnit-setup-<version>.exe`, the NSIS installer;
    - `SHA256SUMS.txt`;
    - a build provenance attestation for both files.
@@ -19,7 +19,7 @@ To check a downloaded installer:
 gh attestation verify .\learnit-setup-<version>.exe --repo paulo-valleriote/learnit
 ```
 
-If a release fails the manual checks, do not publish. Delete the draft and the tag, fix the problem, and tag again.
+If a release fails the manual checks, do not publish. Delete the draft and the tag (`gh release delete v<version> --cleanup-tag --yes`), fix the problem and merge it to `main`: the push creates the tag and the draft again. To run the workflow without a push, use "Run workflow" (`workflow_dispatch`) on `main`.
 
 ## Manual checks
 
