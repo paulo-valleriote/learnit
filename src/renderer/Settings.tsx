@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { isTheme, THEMES, type Theme } from '../shared/theme'
 import type { ModelState } from '../shared/api'
 import { message } from './message'
+import { listMicrophones } from './dictation/capture'
 import { percent, useModel } from './useModel'
 
 const LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
@@ -25,10 +26,25 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
   const [error, setError] = useState('')
   const [logsError, setLogsError] = useState('')
   const model = useModel()
+  const [microphones, setMicrophones] = useState<{ id: string; label: string }[]>([])
+  const [microphone, setMicrophone] = useState('')
 
   useEffect(() => {
     void window.learnit.getTheme().then(setTheme)
+    void window.learnit.getMicrophone().then((id) => setMicrophone(id ?? ''))
   }, [])
+
+  // Lista ao abrir: o Windows pode ter trocado os microfones desde a última vez.
+  const open = () => {
+    setError('')
+    void listMicrophones().then(setMicrophones, () => setMicrophones([]))
+    dialog.current?.showModal()
+  }
+
+  const chooseMicrophone = (id: string) => {
+    setMicrophone(id)
+    void window.learnit.setMicrophone(id || undefined).catch((reason) => setError(message(reason)))
+  }
 
   const choose = (value: string) => {
     if (!isTheme(value)) return
@@ -40,10 +56,7 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
     <>
       <button
         className="settings-button"
-        onClick={() => {
-          setError('')
-          dialog.current?.showModal()
-        }}
+        onClick={open}
       >
         <span className="icon icon-settings" aria-hidden="true" />
         Settings
@@ -60,6 +73,21 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
             ))}
           </select>
         </label>
+        <section className="dictation" aria-labelledby="dictation-title">
+          <h2 id="dictation-title">Dictation</h2>
+          <label>
+            Microphone
+            <select value={microphone} onChange={(event) => chooseMicrophone(event.target.value)}>
+              <option value="">Windows default</option>
+              {microphones.map((device) => (
+                <option key={device.id} value={device.id}>
+                  {device.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>Shortcut: Ctrl+D, with learn it in focus.</p>
+        </section>
         <section className="folder" aria-labelledby="folder-title">
           <h2 id="folder-title">Notes folder</h2>
           <code>{folder}</code>

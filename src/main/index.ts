@@ -1,5 +1,6 @@
 import { mkdirSync, watch, type FSWatcher } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { availableParallelism } from 'node:os'
 import { extname, join } from 'node:path'
 import {
   app,
@@ -9,6 +10,7 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  powerMonitor,
   protocol,
   screen,
   session,
@@ -50,6 +52,8 @@ import {
 } from './notes'
 import { openWebLink } from './links'
 import { createModelManager, MODEL } from './model'
+import { createEngine, type Engine } from './engine'
+import { engineCommand } from './engine-command'
 import { loadSettings, saveSettings, type Settings } from './settings'
 import { claimSingleInstance } from './single-instance'
 import { createLog, errorCode } from './log'
@@ -302,6 +306,35 @@ function start(): void {
   handle('model:get', () => models.get())
   handle('model:start', () => models.start())
   handle('model:cancel', () => models.cancel())
+  // Motor de transcrição: sobe no primeiro Ditado, com o modelo já baixado; a imagem nunca vai a disco.
+  const engine: Engine = createEngine({
+    ...engineCommand(appRoot, app.isPackaged, process.resourcesPath),
+    model: join(app.getPath('userData'), 'models', MODEL.file),
+    pidFile: join(app.getPath('userData'), 'engine.pid'),
+    threads: Math.max(1, Math.min(8, availableParallelism())),
+    log: (event, fields) => log.write(event, fields),
+  })
+  app.on('before-quit', () => engine.stop())
+  const MAX_SEGMENT_BYTES = 2 * 1024 * 1024 // 20 s a 16 kHz, 16 bits, mais o cabeçalho
+  handle('engine:ensure', async () => {
+    if ((await models.get()).status !== 'ready') throw new Error('Model not ready')
+    await engine.ensure()
+  })
+  handle('engine:transcribe', async (wav) => {
+    if (!(wav instanceof Uint8Array) || wav.byteLength > MAX_SEGMENT_BYTES) throw new Error('Invalid segment')
+    // O modelo pode ter sumido depois do primeiro Ditado; sem ele, o motor não sobe.
+    if ((await models.get()).status !== 'ready') throw new Error('Model not ready')
+    return engine.transcribe(wav)
+  })
+  handle('mic:get', () => settings.microphone)
+  handle('mic:set', (id) => {
+    if (id !== undefined && (typeof id !== 'string' || id.length > 512)) throw new Error('Invalid microphone')
+    settings.microphone = id
+    save()
+  })
+  // Suspender ou bloquear o Windows para o Ditado; a interface cuida do que estava gravando.
+  powerMonitor.on('suspend', () => mainWindow?.webContents.send('dictation:interrupt', 'suspend'))
+  powerMonitor.on('lock-screen', () => mainWindow?.webContents.send('dictation:interrupt', 'lock'))
   handle('window:close', () => {
     closing = true
     mainWindow?.close()

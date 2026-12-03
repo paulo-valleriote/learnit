@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { NoteInfo } from '../shared/api'
+import { insertSegment, type Range } from '../shared/insert'
 import { externalChange, isGoneError } from './external'
 import { message } from './message'
 
@@ -17,6 +18,12 @@ export interface EditorHandle {
   text: () => string
   /** Confere o arquivo depois de uma mudança por fora. */
   sync: () => Promise<void>
+  /** Põe um trecho ditado: em `range` (só o primeiro trecho traz a seleção) ou no cursor. */
+  insert: (piece: string, paragraph: boolean, range?: Range) => void
+  /** Desfaz o último trecho ditado, se o texto ainda é o que ele deixou. */
+  undoDictation: () => boolean
+  /** Seleção atual do campo de texto. */
+  selection: () => Range
 }
 
 export const NO_EDITOR: EditorHandle = {
@@ -25,6 +32,9 @@ export const NO_EDITOR: EditorHandle = {
   pending: () => false,
   text: () => '',
   sync: async () => {},
+  insert: () => {},
+  undoDictation: () => false,
+  selection: () => ({ start: 0, end: 0 }),
 }
 
 interface Props {
@@ -33,13 +43,15 @@ interface Props {
   body: string
   /** Criada agora: ganha o foco e, sem texto, não sobrevive a ser deixada. */
   fresh: boolean
+  /** Com ditado em andamento nesta Nota: mostra a marca onde o próximo trecho entra. */
+  marking: boolean
   handle: { current: EditorHandle }
   onRenamed: (from: string, to: string) => void
   /** O arquivo sumiu por fora e não havia nada pendente. */
   onGone: () => void
 }
 
-export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGone }: Props) {
+export function NoteEditor({ subject, note, body, fresh, marking, handle, onRenamed, onGone }: Props) {
   const [text, setText] = useState(body)
   const [title, setTitle] = useState(note.title)
   const [error, setError] = useState('')
@@ -53,6 +65,12 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
   const queue = useRef<Promise<void>>(Promise.resolve())
   const timer = useRef<number>(undefined)
   const disposable = useRef(fresh && !body.trim())
+  const area = useRef<HTMLTextAreaElement>(null)
+  // Cursor a aplicar depois da renderização do trecho ditado.
+  const caret = useRef<number>(undefined)
+  const [mark, setMark] = useState<{ top: number; left: number; height: number }>()
+  // Trechos ditados nesta Nota, do mais antigo ao mais novo: `before` é o texto antes do trecho.
+  const dictated = useRef<{ before: string; after: string; start: number }[]>([])
 
   const save = (): boolean => {
     window.clearTimeout(timer.current)
@@ -140,6 +158,67 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
     return queue.current
   }
 
+  const apply = (value: string, at: number) => {
+    latest.current = value
+    setText(value)
+    if (value.trim()) disposable.current = false
+    setNotice('')
+    caret.current = at
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(save, SAVE_AFTER)
+  }
+
+  const insert = (piece: string, paragraph: boolean, range?: Range) => {
+    const current = latest.current
+    const at = range ?? { start: area.current?.selectionStart ?? current.length, end: area.current?.selectionEnd ?? current.length }
+    const done = insertSegment(current, at, piece, paragraph)
+    if (!done) return
+    dictated.current.push({ before: current, after: done.value, start: at.start })
+    apply(done.value, done.caret)
+  }
+
+  const undoDictation = () => {
+    const last = dictated.current.at(-1)
+    if (!last || latest.current !== last.after) return false
+    dictated.current.pop()
+    apply(last.before, last.start)
+    return true
+  }
+
+  // Marca do cursor: um espelho invisível do texto mede onde o cursor cai, sem mexer no layout do campo.
+  const measure = () => {
+    const el = area.current
+    if (!el || !marking) return setMark(undefined)
+    const style = getComputedStyle(el)
+    const mirror = document.createElement('div')
+    for (const prop of ['font', 'letter-spacing', 'line-height', 'padding', 'border-width', 'text-indent', 'tab-size', 'box-sizing'])
+      mirror.style.setProperty(prop, style.getPropertyValue(prop))
+    Object.assign(mirror.style, {
+      position: 'absolute',
+      visibility: 'hidden',
+      whiteSpace: 'pre-wrap',
+      overflowWrap: 'break-word',
+      top: '0',
+      left: '0',
+      width: `${el.offsetWidth}px`,
+    })
+    mirror.textContent = el.value.slice(0, el.selectionEnd)
+    const marker = document.createElement('span')
+    marker.textContent = '\u200b'
+    mirror.appendChild(marker)
+    document.body.appendChild(mirror)
+    const next = {
+      top: marker.offsetTop - el.scrollTop,
+      left: marker.offsetLeft - el.scrollLeft,
+      height: parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.65,
+    }
+    mirror.remove()
+    // Compara o valor: nova referência a cada medida faria o efeito rodar sem parar.
+    setMark((current) =>
+      current && current.top === next.top && current.left === next.left && current.height === next.height ? current : next,
+    )
+  }
+
   // Em efeito, não na renderização: a limpeza do editor anterior roda antes deste.
   useLayoutEffect(() => {
     handle.current = {
@@ -148,7 +227,15 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
       pending: () => latest.current !== saved.current,
       text: () => latest.current,
       sync,
+      insert,
+      undoDictation,
+      selection: () => ({ start: area.current?.selectionStart ?? 0, end: area.current?.selectionEnd ?? 0 }),
     }
+    if (caret.current !== undefined && area.current) {
+      area.current.setSelectionRange(caret.current, caret.current)
+      caret.current = undefined
+    }
+    measure()
     return () => {
       handle.current = NO_EDITOR
     }
@@ -191,13 +278,30 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
+      <div className="note-field">
       <textarea
+        ref={area}
         aria-label="Note text"
         value={text}
         autoFocus={fresh}
         onChange={(event) => type(event.target.value)}
         onBlur={() => save()}
+        onSelect={measure}
+        onScroll={measure}
+        onKeyDown={(event) => {
+          // Ctrl+Z desfaz um trecho ditado; sem trecho desfazível, o desfazer do campo segue.
+          if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && undoDictation())
+            event.preventDefault()
+        }}
       />
+      {mark && (
+        <span
+          className="insert-mark"
+          aria-hidden="true"
+          style={{ transform: `translate(${mark.left}px, ${mark.top}px)`, height: mark.height }}
+        />
+      )}
+      </div>
     </article>
   )
 }

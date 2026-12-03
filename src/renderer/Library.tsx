@@ -7,6 +7,10 @@ import { NO_EDITOR, NoteEditor } from './NoteEditor'
 import { Settings } from './Settings'
 import { ModelDialog } from './ModelDialog'
 import { Unreadable } from './Unreadable'
+import { DictationBar } from './DictationBar'
+import { useDictation, type Piece } from './dictation/useDictation'
+import { listMicrophones } from './dictation/capture'
+import { appendPieces } from '../shared/insert'
 
 interface Open {
   /** Muda a cada abertura, não a cada renomeação: o editor continua o mesmo. */
@@ -40,6 +44,8 @@ export interface Guard {
   abandon: () => void
   /** Texto que não foi gravado; `undefined` se nada está pendente. */
   unsaved: () => string | undefined
+  /** Há ditado em curso (gravando ou transcrevendo o final). */
+  dictating: () => boolean
 }
 
 export function Library({
@@ -63,6 +69,69 @@ export function Library({
   const editor = useRef(NO_EDITOR)
   const opening = useRef(0)
   const drawers = useDrawers()
+  // Nota que recebe o ditado. Segue a Nota quando ela é renomeada ou movida; o ditado não para por isso.
+  const aimRef = useRef<{ subject: string; file: string } | undefined>(undefined)
+  // Trechos que chegaram com a Nota de destino fora da tela, ou com o editor ainda não montado.
+  const held = useRef<Piece[]>([])
+  // Seleção e texto de quando o ditado começou: só o primeiro trecho a substitui, e só se o texto não mudou.
+  const selection = useRef<{ range: { start: number; end: number }; text: string } | undefined>(undefined)
+  // Estado atual para os retornos assíncronos (ditado, confirmação): nunca a foto de uma renderização antiga.
+  const live = useRef({ open, subject })
+  live.current = { open, subject }
+  const starting = useRef(false)
+  const shownAim = () => {
+    const aim = aimRef.current
+    const now = live.current
+    return aim && now.open && !now.open.note.unreadable && now.subject === aim.subject && now.open.note.file === aim.file && editor.current !== NO_EDITOR
+      ? aim
+      : undefined
+  }
+  const dictation = useDictation({
+    deliver: (piece) => {
+      if (!shownAim()) return held.current.push(piece)
+      const first = piece.first && selection.current && editor.current.text() === selection.current.text
+      editor.current.insert(piece.text, piece.paragraph, first ? selection.current!.range : undefined)
+    },
+    onFinish: (delivered) => void finishDictation(delivered),
+  })
+
+  // Fim do ditado: o que não entrou na tela vai para o arquivo da Nota (no fim); se não der, fica pendente.
+  const finishDictation = async (delivered: number) => {
+    const aim = aimRef.current
+    const rest = held.current.splice(0)
+    if (!aim) return
+    if (rest.length) {
+      if (shownAim()) {
+        for (const piece of rest) editor.current.insert(piece.text, piece.paragraph)
+      } else {
+        try {
+          const body = await window.learnit.readNote(aim.subject, aim.file)
+          const outcome = window.learnit.saveNote(aim.subject, aim.file, appendPieces(body, rest), body)
+          if (!outcome.ok) throw new Error(outcome.error)
+          if (outcome.value !== 'saved') throw new Error('The note changed outside learn it.')
+        } catch (reason) {
+          // Nada se perde: o texto fica pendente e entra quando a Nota voltar a abrir.
+          held.current = rest
+          return setError(`Dictated text not saved yet. ${message(reason)}`)
+        }
+      }
+    }
+    if (delivered === 0) {
+      // Nota criada só para o Ditado e sem nada que saísse: descartada, como qualquer Nota vazia abandonada.
+      if (shownAim()) {
+        const discarded = editor.current.abandon()
+        if (discarded) {
+          editor.current = NO_EDITOR
+          forget(discarded)
+          setOpen(undefined)
+        }
+      } else {
+        window.learnit.discardNote(aim.subject, aim.file)
+        if (live.current.subject === aim.subject) setNotes(await window.learnit.listNotes(aim.subject))
+      }
+    }
+    aimRef.current = undefined
+  }
 
   const attempt = (action: () => Promise<void>) => {
     setError('')
@@ -89,6 +158,8 @@ export function Library({
   // Quem não consegue salvar a Nota aberta fica nela.
   const leave = () => {
     if (!editor.current.flush()) return false
+    // O ditado ainda aponta para esta Nota: não a descarta, mesmo vazia.
+    if (dictation.busy() && open && aimRef.current?.file === open.note.file) return true
     const discarded = editor.current.abandon()
     if (discarded) {
       editor.current = NO_EDITOR
@@ -147,8 +218,10 @@ export function Library({
     })
   }
 
-  const renamed = (from: string, to: string) =>
+  const renamed = (from: string, to: string) => {
     setNotes((list) => list.map((note) => (note.file === from ? { ...note, file: to, title: to.slice(0, -3) } : note)))
+    if (aimRef.current?.file === from && aimRef.current.subject === subject) aimRef.current = { subject: subject!, file: to }
+  }
 
   const renamedOpen = (from: string, to: string) => {
     renamed(from, to)
@@ -188,6 +261,7 @@ export function Library({
       flush: () => editor.current.flush(),
       abandon: () => void editor.current.abandon(),
       unsaved: () => (editor.current.pending() ? editor.current.text() : undefined),
+      dictating: () => dictation.busy(),
     }
     return () => {
       guard.current = undefined
@@ -195,6 +269,62 @@ export function Library({
   }, [guard])
 
   const reveal = () => attempt(() => window.learnit.revealNote(subject!, open!.note.file))
+
+  // Trechos que esperaram a Nota de destino entram agora, no fim (o cursor dela se perdeu).
+  useEffect(() => {
+    if (held.current.length > 0 && shownAim()) for (const piece of held.current.splice(0)) editor.current.insert(piece.text, piece.paragraph)
+  }, [open, subject])
+
+  // Dictate: a Nota aberta recebe o ditado; sem Nota aberta no Assunto, cria uma (descartada se nada sair).
+  const begin = (note: NoteInfo, fromOpen: boolean, microphone?: string) => {
+    aimRef.current = { subject: live.current.subject!, file: note.file }
+    selection.current = fromOpen ? { range: editor.current.selection(), text: editor.current.text() } : undefined
+    starting.current = false
+    void dictation.start(microphone).catch(() => {})
+  }
+  const dictate = () => {
+    if (dictation.busy()) return void dictation.stop()
+    if (!live.current.subject || starting.current) return
+    starting.current = true
+    attempt(async () => {
+      try {
+        if ((await window.learnit.getModel()).status !== 'ready') {
+          starting.current = false
+          return setModelOpen(true)
+        }
+        const microphone = await window.learnit.getMicrophone()
+        const now = live.current
+        if (now.open && !now.open.note.unreadable) return begin(now.open.note, true, microphone)
+        leaving(async (ticket) => {
+          try {
+            const at = live.current.subject!
+            const note = await window.learnit.createNote(at)
+            const list = await window.learnit.listNotes(at)
+            if (ticket !== opening.current) return void window.learnit.discardNote(at, note.file)
+            setNotes(list)
+            await show(at, note, ticket, true)
+            begin(note, false, microphone)
+          } finally {
+            starting.current = false
+          }
+        })
+      } finally {
+        starting.current = false
+      }
+    })
+  }
+  const dictateRef = useRef(dictate)
+  dictateRef.current = dictate
+  // Ctrl+D alterna o ditado com a janela em foco; a tecla não faz mais nada no editor.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.key.toLowerCase() !== 'd') return
+      event.preventDefault()
+      dictateRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // Tenta de novo a leitura da Nota ilegível: ela pode ter voltado a abrir.
   const retry = () => {
@@ -230,6 +360,9 @@ export function Library({
     const result = window.learnit.moveNote(subject!, open!.note.file, target)
     if (!result.ok) return setError(`Not moved. ${result.error}`)
     setError('')
+    if (aimRef.current?.file === open!.note.file && aimRef.current.subject === subject) {
+      aimRef.current = { subject: target, file: result.value }
+    }
     removeOpen(open!.note.file)
   }
 
@@ -247,6 +380,12 @@ export function Library({
   }
 
   const remove = async () => {
+    // Apagar com ditado em curso: para o microfone e descarta o texto que ainda não entrou (a confirmação avisa).
+    if (dictation.busy()) {
+      aimRef.current = undefined
+      held.current = []
+      await dictation.stop()
+    }
     if (deleting === 'note') {
       await window.learnit.deleteNote(subject!, open!.note.file)
       removeOpen(open!.note.file)
@@ -267,8 +406,14 @@ export function Library({
   }
 
   const others = subjects.filter((name) => name !== subject)
+  // O ditado escreve nesta Nota ou neste Assunto (conforme o que está sendo apagado).
+  const dictatingHere = () =>
+    dictation.busy() &&
+    !!aimRef.current &&
+    (deleting === 'note' ? aimRef.current.file === open?.note.file : aimRef.current.subject === subject)
 
   return (
+    <>
     <div className="columns">
       <nav
         id="subjects-drawer"
@@ -357,7 +502,7 @@ export function Library({
             <button className="add-note" onClick={addNote}>
               + Note
             </button>
-            <button className="add-note" onClick={() => setModelOpen(true)}>
+            <button className="add-note" onClick={dictate} aria-pressed={dictation.view.phase !== 'idle'}>
               Dictate
             </button>
           </div>
@@ -436,6 +581,7 @@ export function Library({
             note={open.note}
             body={open.body}
             fresh={open.fresh}
+            marking={dictation.view.phase !== 'idle' && aimRef.current?.file === open.note.file}
             handle={editor}
             onRenamed={renamedOpen}
             onGone={() => setOpen(undefined)}
@@ -446,15 +592,26 @@ export function Library({
       {deleting && (
         <ConfirmDelete
           name={deleting === 'note' ? open!.note.title : subject!}
-          consequence={
+          consequence={[
             deleting === 'note'
               ? 'The note goes to the Recycle Bin.'
-              : `The subject folder goes to the Recycle Bin with ${notes.length === 1 ? '1 note' : `${notes.length} notes`} and everything else in it.`
-          }
+              : `The subject folder goes to the Recycle Bin with ${notes.length === 1 ? '1 note' : `${notes.length} notes`} and everything else in it.`,
+            dictatingHere() && 'Dictation in progress stops, and dictated text not yet written is discarded.',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           onConfirm={remove}
           onCancel={() => setDeleting(undefined)}
         />
       )}
     </div>
+    <DictationBar
+      view={dictation.view}
+      note={aimRef.current?.file.slice(0, -3)}
+      onStop={() => void dictation.stop()}
+      onRetry={dictation.retry}
+      onDiscard={dictation.discard}
+    />
+    </>
   )
 }

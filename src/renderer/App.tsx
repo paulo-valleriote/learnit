@@ -8,7 +8,9 @@ import { Library, type Guard } from './Library'
 
 export function App() {
   const [state, setState] = useState<FolderState>()
-  const [closing, setClosing] = useState(false)
+  const [closing, setClosing] = useState<'text' | 'dictation'>()
+  // Esperando o ditado terminar para fechar sozinho.
+  const [waiting, setWaiting] = useState(false)
   const guard = useRef<Guard | undefined>(undefined)
 
   const reload = () => window.learnit.getFolder().then(setState)
@@ -22,14 +24,29 @@ export function App() {
     const offFolder = window.learnit.onFolderChange((missing) => setState((current) => current && { ...current, missing }))
     // Vale em qualquer tela, inclusive a de primeiro uso e a de pasta indisponível.
     const offClosing = window.learnit.onClosing(() => {
-      if (!guard.current || guard.current.flush()) closeNow()
-      else setClosing(true)
+      if (!guard.current) return closeNow()
+      if (!guard.current.flush()) return setClosing('text')
+      // Ditado em curso: pergunta se espera o fim (que termina a fila) ou perde o que falta.
+      if (guard.current.dictating()) setClosing('dictation')
+      else closeNow()
     })
     return () => {
       offFolder()
       offClosing()
     }
   }, [])
+
+  // Esperar: fecha sozinho quando o ditado acabar (a fila drena antes).
+  useEffect(() => {
+    if (!waiting) return
+    const timer = window.setInterval(() => {
+      if (guard.current?.dictating()) return
+      window.clearInterval(timer)
+      setWaiting(false)
+      closeNow()
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [waiting])
 
   return (
     <>
@@ -59,7 +76,16 @@ export function App() {
           <FirstUse suggested={state.suggested} onDone={(folder) => setState({ ...state, folder })} />
         ))}
       <DownloadBar />
-      {closing && <ConfirmClose onKeep={() => setClosing(false)} onClose={closeNow} />}
+      {closing && (
+        <ConfirmClose
+          dictating={closing === 'dictation'}
+          onKeep={() => {
+            if (closing === 'dictation') setWaiting(true)
+            setClosing(undefined)
+          }}
+          onClose={closeNow}
+        />
+      )}
     </>
   )
 }
