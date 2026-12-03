@@ -55,6 +55,7 @@ import { openWebLink } from './links'
 import { createModelManager, MODEL } from './model'
 import { createEngine, type Engine } from './engine'
 import { engineCommand } from './engine-command'
+import { licensesFile } from './licenses'
 import { loadSettings, saveSettings, type Settings } from './settings'
 import { claimSingleInstance } from './single-instance'
 import { createLog, errorCode } from './log'
@@ -488,6 +489,19 @@ if (claimSingleInstance(app, () => mainWindow)) {
   app.on('session-created', guard)
   app.on('window-all-closed', () => app.quit())
 
-  Menu.setApplicationMenu(null)
+  // Só o menu Help: sem o papel Edit, os atalhos do editor (Ctrl+Z, Ctrl+D) seguem com a janela.
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'Help',
+        submenu: [
+          {
+            label: 'Licenses',
+            click: () => void shell.openPath(licensesFile(app.isPackaged, process.resourcesPath, appRoot)),
+          },
+        ],
+      },
+    ]),
+  )
   void app.whenReady().then(start)
 }

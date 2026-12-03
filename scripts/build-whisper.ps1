@@ -50,6 +50,12 @@ $engine = "$OutDir\engine"
 New-Item -ItemType Directory -Force $engine | Out-Null
 $bin = "$build\bin\Release"
 Copy-Item "$bin\whisper-server.exe", "$bin\whisper.dll", "$bin\ggml*.dll" $engine
+# Licença do whisper.cpp (ggml faz parte da mesma árvore): vai junto ao motor.
+# O texto versionado em engine/ tem de ser o do tarball conferido.
+# Sem os `r: o checkout no Windows pode converter o fim de linha do arquivo versionado.
+$text = { param($path) (Get-Content $path -Raw) -replace "`r", "" }
+if ((& $text "$src\LICENSE") -cne (& $text "$repo\engine\LICENSE-whisper.cpp.txt")) { throw "LICENSE do whisper.cpp mudou: atualize engine\LICENSE-whisper.cpp.txt" }
+Copy-Item "$repo\engine\LICENSE-whisper.cpp.txt" "$engine\LICENSE-whisper.cpp.txt"
 
 # Runtime do Visual C++ ao lado do motor: o PC da pessoa pode não ter.
 $redistVersion = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt" -Raw).Trim()
