@@ -7,10 +7,11 @@ interface Props {
   onStop: () => void
   onRetry: () => void
   onDiscard: () => void
+  onDismiss: () => void
 }
 
 /** Barra inferior do Ditado: Nota, nível, o que falta e parar. Some quando não há nada a mostrar. */
-export function DictationBar({ view, note, onStop, onRetry, onDiscard }: Props) {
+export function DictationBar({ view, note, onStop, onRetry, onDiscard, onDismiss }: Props) {
   if (view.failed) {
     return (
       <div className="bottom-bar" role="alert">
@@ -24,6 +25,7 @@ export function DictationBar({ view, note, onStop, onRetry, onDiscard }: Props) 
     return view.notice ? (
       <div className="bottom-bar" role="status">
         <span>{view.notice}</span>
+        <button onClick={onDismiss}>Dismiss</button>
       </div>
     ) : null
   }

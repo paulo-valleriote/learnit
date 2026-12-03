@@ -36,13 +36,17 @@ export function App() {
     }
   }, [])
 
-  // Esperar: fecha sozinho quando o ditado acabar (a fila drena antes).
+  // Esperar: fecha sozinho quando o ditado acabar (a fila drena antes). Com a fila parada, não espera: o aviso fica na tela.
   useEffect(() => {
     if (!waiting) return
     const timer = window.setInterval(() => {
-      if (guard.current?.dictating()) return
+      const now = guard.current
+      if (now?.dictating() && !now.halted()) return
       window.clearInterval(timer)
       setWaiting(false)
+      if (now?.dictating()) return
+      // Último trecho pode ainda não estar gravado: grava antes de fechar; se não der, pergunta.
+      if (now && !now.flush()) return setClosing('text')
       closeNow()
     }, 250)
     return () => window.clearInterval(timer)
@@ -80,7 +84,8 @@ export function App() {
         <ConfirmClose
           dictating={closing === 'dictation'}
           onKeep={() => {
-            if (closing === 'dictation') setWaiting(true)
+            // Esperar só faz sentido com a fila andando; parada, o aviso do ditado (Try again / Discard) fica na tela.
+            if (closing === 'dictation' && !guard.current?.halted()) setWaiting(true)
             setClosing(undefined)
           }}
           onClose={closeNow}

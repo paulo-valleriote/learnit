@@ -71,6 +71,8 @@ export function NoteEditor({ subject, note, body, fresh, marking, handle, onRena
   const [mark, setMark] = useState<{ top: number; left: number; height: number }>()
   // Trechos ditados nesta Nota, do mais antigo ao mais novo: `before` é o texto antes do trecho.
   const dictated = useRef<{ before: string; after: string; start: number }[]>([])
+  // Posição do cursor perdida (Nota recarregada por fora, ou acabou de abrir): o próximo trecho sem intervalo entra no fim.
+  const lost = useRef(true)
 
   const save = (): boolean => {
     window.clearTimeout(timer.current)
@@ -137,6 +139,7 @@ export function NoteEditor({ subject, note, body, fresh, marking, handle, onRena
       setText(disk!)
       latest.current = saved.current = disk!
       writes.current++
+      lost.current = true
       return
     }
     const body = latest.current
@@ -170,9 +173,11 @@ export function NoteEditor({ subject, note, body, fresh, marking, handle, onRena
 
   const insert = (piece: string, paragraph: boolean, range?: Range) => {
     const current = latest.current
-    const at = range ?? { start: area.current?.selectionStart ?? current.length, end: area.current?.selectionEnd ?? current.length }
+    const cursor = lost.current ? { start: current.length, end: current.length } : undefined
+    const at = range ?? cursor ?? { start: area.current?.selectionStart ?? current.length, end: area.current?.selectionEnd ?? current.length }
     const done = insertSegment(current, at, piece, paragraph)
     if (!done) return
+    lost.current = false
     dictated.current.push({ before: current, after: done.value, start: at.start })
     apply(done.value, done.caret)
   }

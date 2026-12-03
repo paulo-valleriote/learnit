@@ -13,6 +13,7 @@ export function createOrderedQueue<T, R>({ run, onResult, onHalt }: QueueOptions
   const items: T[] = []
   let attempts = 0
   let halted = false
+  let cancelled = false
   let looping = false
 
   // Sai do laço no mesmo passo em que confere a fila vazia: um `push` logo depois sempre recomeça.
@@ -24,6 +25,8 @@ export function createOrderedQueue<T, R>({ run, onResult, onHalt }: QueueOptions
         const item = items[0]!
         try {
           const result = await run(item)
+          // Cancelada enquanto transcrevia: o resultado não é entregue.
+          if (cancelled) break
           items.shift()
           attempts = 0
           onResult(item, result)
@@ -51,6 +54,18 @@ export function createOrderedQueue<T, R>({ run, onResult, onHalt }: QueueOptions
     },
     remaining: () => items.length,
     isHalted: () => halted,
+    /** Para a fila por falha fora de um trecho (o motor não subiu): espera `retry` ou `discard`. */
+    halt(reason: unknown): void {
+      if (halted) return
+      halted = true
+      attempts = 0
+      onHalt(reason)
+    },
+    /** Descarta tudo o que falta (sessão cancelada): o trecho em curso, se houver, não é entregue. */
+    clear(): void {
+      items.length = 0
+      cancelled = true
+    },
     /** Repete o trecho parado. */
     retry(): void {
       if (!halted) return

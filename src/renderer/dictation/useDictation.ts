@@ -8,7 +8,6 @@ import { createSegmenter } from './segmenter'
 
 /** Spec, seção 6: para sozinho depois de 3 min sem fala. */
 export const SILENCE_STOP_MS = 180_000
-const NOTICE_MS = 6000
 
 export type Phase = 'idle' | 'preparing' | 'recording' | 'stopping'
 
@@ -43,6 +42,10 @@ const MICROPHONE_BLOCKED =
 
 interface Session {
   mic?: Microphone
+  /** Parar pedido enquanto o microfone ainda abria (Stop, Ctrl+D, bloqueio): vale quando ele abrir. */
+  stopAsked?: { reason?: StopReason }
+  /** A sessão já encerrou a captura; só falta a fila esvaziar para terminar. */
+  stopping?: boolean
   segmenter: ReturnType<typeof createSegmenter>
   queue: ReturnType<typeof createOrderedQueue<Job, string>>
   delivered: number
@@ -76,18 +79,21 @@ export function useDictation({
     const current = session.current
     if (!current) return
     await current.queue.idle()
-    if (current.queue.isHalted() || current.queue.remaining() > 0) return
+    // Só termina depois de parar: com o microfone aberto, a sessão segue (Try again não encerra a gravação).
+    if (!current.stopping || current.queue.isHalted() || current.queue.remaining() > 0) return
     const { delivered, notice } = current
     session.current = undefined
+    // O aviso (parada sozinha, microfone trocado) fica até a próxima sessão ou "Dismiss".
     update({ phase: 'idle', left: 0, notice: delivered === 0 && !notice ? 'No speech detected' : notice, failed: undefined })
-    // O aviso da sessão some sozinho; uma sessão nova já o apaga ao começar.
-    window.setTimeout(() => setView((now) => (now.phase === 'idle' ? { ...now, notice: undefined } : now)), NOTICE_MS)
     finishRef.current(delivered)
   }
 
   const stop = async (reason?: StopReason) => {
     const current = session.current
-    if (!current?.mic) return
+    if (!current || current.stopping) return
+    // Microfone ainda abrindo: o parar vale assim que ele abrir (start), senão a gravação começaria depois do pedido.
+    if (!current.mic) return void (current.stopAsked = { reason })
+    current.stopping = true
     current.mic.close()
     current.mic = undefined
     if (reason === 'silence') current.notice = 'Stopped after 3 minutes without speech.'
@@ -99,6 +105,17 @@ export function useDictation({
       current.queue.push({ wav: wavFromSamples(segment.samples), paragraph: segment.paragraph })
     }
     await settle()
+  }
+
+  // Cancela a sessão: para o microfone e descarta o que falta, sem entregar nem gravar nada (Nota ou Assunto apagados).
+  const cancel = () => {
+    const current = session.current
+    if (!current) return
+    current.mic?.close()
+    current.mic = undefined
+    current.queue.clear()
+    session.current = undefined
+    update({ phase: 'idle', level: 0, left: 0, notice: undefined, failed: undefined })
   }
 
   const start = async (microphone?: string): Promise<void> => {
@@ -124,7 +141,8 @@ export function useDictation({
     void window.learnit.ensureEngine().then(
       () => current === session.current && update({ phase: current.mic ? 'recording' : 'preparing' }),
       (reason) => {
-        if (current === session.current) update({ failed: message(reason) })
+        // Motor não subiu: a fila para como numa falha de trecho, com "Try again" e "Discard".
+        if (current === session.current) current.queue.halt(reason)
       },
     )
 
@@ -156,7 +174,9 @@ export function useDictation({
         return fail(error as Error)
       }
     }
-    if (session.current === current) update({ phase: 'recording', notice: current.notice })
+    if (session.current !== current) return
+    update({ phase: 'recording', notice: current.notice })
+    if (current.stopAsked) return void stop(current.stopAsked.reason)
 
     function fail(error: Error) {
       current.mic?.close()
@@ -186,6 +206,8 @@ export function useDictation({
     view,
     start,
     stop: () => stop(),
+    /** Para sem entregar o que falta. */
+    cancel,
     toggle,
     /** Segue com a fila: repete o trecho parado. */
     retry: () => {
@@ -201,5 +223,9 @@ export function useDictation({
     },
     /** Há sessão em curso (gravando, preparando ou transcrevendo o final). */
     busy: () => session.current !== undefined,
+    /** A fila parou e espera "Try again" ou "Discard". */
+    halted: () => session.current?.queue.isHalted() ?? false,
+    /** Tira o aviso da sessão anterior. */
+    dismiss: () => update({ notice: undefined }),
   }
 }
