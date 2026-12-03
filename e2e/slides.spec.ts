@@ -123,10 +123,11 @@ test('SVG hostil na geração: o slide vira "Invalid slide", só ele é refeito 
   await writeFile(OUT(), JSON.stringify(slidesOutput(SVG_HOSTIL)))
   const before = await calls()
   await page.getByRole('button', { name: 'Generate again', exact: true }).click()
-  await expect(slidesButton()).toHaveText('Generate again', { timeout: 60_000 })
-  // Uma chamada do conjunto e duas repetições do diagrama.
-  expect((await calls()) - before).toBe(3)
-  await expect(page.getByText('Invalid slide', { exact: true })).toBeVisible()
+  // Uma chamada do conjunto e duas repetições do diagrama. O botão ainda diz "Generate again" logo após o clique,
+  // então a espera é pelas chamadas e pelo resultado na tela, não pelo texto dele.
+  await expect.poll(async () => (await calls()) - before, { timeout: 60_000 }).toBe(3)
+  await expect(page.getByText('Invalid slide', { exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(slidesButton()).toHaveText('Generate again')
   await expect(page.getByRole('img', { name: 'Slide 1: Saga' })).toBeVisible()
   await expect(page.locator('section.slides svg')).toHaveCount(0)
   // Só o diagrama perde o arquivo; os outros slides seguem com o seu.
