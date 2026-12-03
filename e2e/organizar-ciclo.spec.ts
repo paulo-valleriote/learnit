@@ -102,7 +102,8 @@ test.afterAll(async () => {
 
 const openOrganized = async (subject: string) => {
   await page.getByRole('button', { name: subject, exact: true }).click()
-  await page.getByRole('button', { name: 'Organized version', exact: true }).click()
+  // O nome inclui "Outdated" quando a Versão está desatualizada.
+  await page.getByRole('button', { name: /^Organized version/ }).click()
 }
 
 test('sobras da geração anterior somem na abertura', async () => {

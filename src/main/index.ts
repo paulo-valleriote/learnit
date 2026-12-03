@@ -66,6 +66,7 @@ import { startJob } from './organize-job'
 import { OrganizeError, runOrganize } from './organize-call'
 import { organizeChecked } from './organize-run'
 import { commitOrganized, discardStaged, readOrganized, stageOrganized, sweepStaged } from './organized-file'
+import { outdatedOf } from './outdated'
 import type { OrganizeOutcome, OrganizeState } from '../shared/api'
 import { WORD_LIMIT } from '../shared/organized'
 
@@ -374,17 +375,32 @@ function start(): void {
   const keepPending = (subject: string, staged: string) => {
     if (existsSync(join(subjectPath(root(), subject), '_generated', staged))) pending = { subject, staged }
   }
+  const readBodyIfThere = (subject: string, file: string): string | undefined => {
+    try {
+      return readNote(root(), subject, file)
+    } catch {
+      return undefined
+    }
+  }
   handle('organize:get', (subject): OrganizeState => {
     const name = text(subject)
+    const doc = readOrganized(root(), name)
     const infos = listNotes(root(), name)
     const readable = infos.filter((note) => !note.unreadable)
     const blocked = infos.find((note) => note.unreadable)
+    // Cada Nota é lida uma vez só. Nota que sumiu depois da listagem não derruba a leitura: sai da conta.
+    const bodies = readable.flatMap((note) => {
+      const body = readBodyIfThere(name, note.file)
+      return body === undefined ? [] : [{ file: note.file, body }]
+    })
     return {
       notes: infos.length,
       billedByKey: billedByApi(process.env),
       consented: settings.organizeConsent === true,
-      doc: readOrganized(root(), name),
-      words: organizeBlock(readable.map((note) => ({ body: readNote(root(), name, note.file) }))).words,
+      doc,
+      outdated: doc && outdatedOf(doc, bodies.map((note) => ({ file: note.file, hash: hashNote(note.body) }))),
+      flags: doc?.flags.length ?? 0,
+      words: organizeBlock(bodies).words,
       unreadable: blocked && { title: blocked.title, reason: blocked.unreadable! },
       pending: pending?.subject === name || undefined,
       pendingIn: pending && pending.subject !== name ? pending.subject : undefined,
