@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { OrganizeOutcome, OrganizeState } from '../shared/api'
-import { EN_TYPE_LABEL, ORGANIZE_MODEL } from '../shared/organized'
+import { EN_TYPE_LABEL, ORGANIZE_MODEL, WORD_LIMIT } from '../shared/organized'
 import { ClaudeStatus } from './ClaudeStatus'
 import { MarkdownView } from './Markdown'
 import { message } from './message'
 import { useClaude } from './useClaude'
+import { useOrganizeRun } from './useOrganizeRun'
 
 interface Props {
   subject: string
@@ -26,32 +27,38 @@ const flagOf = (href: string | null) => {
 export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
   const [state, setState] = useState<OrganizeState>()
   const [outcome, setOutcome] = useState<OrganizeOutcome>()
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   // Aviso aceso: o trecho e o cartão acendem juntos.
   const [active, setActive] = useState<number>()
   const dialog = useRef<HTMLDialogElement>(null)
   const claude = useClaude()
+  const run = useOrganizeRun()
+  const busy = run?.subject === subject
   const ready = claude.state?.status === 'ready'
+
+  const load = () => window.learnit.getOrganized(subject).then(setState, (reason) => setError(message(reason)))
 
   useEffect(() => {
     setOutcome(undefined)
     setError('')
-    window.learnit.getOrganized(subject).then(setState, (reason) => setError(message(reason)))
+    void load()
   }, [subject])
 
+  // A geração pode ter terminado com a pessoa em outra tela: quando sai do estado "gerando", relê o arquivo.
+  const wasBusy = useRef(false)
+  useEffect(() => {
+    if (busy) wasBusy.current = true
+    else if (wasBusy.current) {
+      wasBusy.current = false
+      void load()
+    }
+  }, [busy])
+
   const generate = () => {
-    setBusy(true)
     setError('')
     setActive(undefined)
-    window.learnit
-      .organize(subject)
-      .then((result) => {
-        setOutcome(result)
-        setState((current) => current && { ...current, doc: result.doc })
-      })
-      .catch((reason) => setError(message(reason)))
-      .finally(() => setBusy(false))
+    setOutcome(undefined)
+    window.learnit.organize(subject).then(setOutcome, (reason) => setError(message(reason)))
   }
 
   // Primeira geração: o aviso de privacidade vem antes; confirmado uma vez, vale para as seguintes.
@@ -62,11 +69,13 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
   const confirm = () => {
     dialog.current?.close()
     setState((current) => current && { ...current, consented: true })
-    window.learnit
-      .consentOrganize()
-      .then(generate)
-      .catch((reason) => setError(message(reason)))
+    window.learnit.consentOrganize().then(generate, (reason) => setError(message(reason)))
   }
+  const saveAgain = () =>
+    window.learnit.saveOrganized().then(() => {
+      setError('')
+      return load()
+    }, (reason) => setError(message(reason)))
 
   const doc = state?.doc
   const sourceFile = (n: number) => doc?.sources.find((source) => source.n === n)?.file
@@ -102,6 +111,15 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
   ]
   const usageText = usage?.filter(Boolean).join(', ')
 
+  // Bloqueio (spec, seção 8): Nota ilegível ou mais de 12.000 palavras; diz o motivo, sem gerar.
+  const blocked = state?.unreadable
+    ? `Organize is blocked: "${state.unreadable.title}" cannot be read (${state.unreadable.reason}). Fix it or move it out of this subject.`
+    : state && state.words > WORD_LIMIT
+      ? `Organize is blocked: this subject has ${state.words.toLocaleString('en-US')} words; the limit is ${WORD_LIMIT.toLocaleString('en-US')}. Split it into more subjects.`
+      : ''
+  const otherRunning = !!run && !busy
+  const alert = error || state?.failure
+
   return (
     <section className="organized" aria-label="Organized version" onMouseOver={onMouseOver} onClick={onClick}>
       <div className="generate">
@@ -110,13 +128,19 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
           {state?.billedByKey && ' Billed to your Anthropic API account.'}
         </p>
         <div className="actions">
-          <button className="primary" onClick={organize} disabled={busy || !ready}>
+          <button className="primary" onClick={organize} disabled={busy || otherRunning || !ready || !!blocked || !!state?.pending}>
             {busy ? 'Organizing…' : doc ? 'Organize again' : 'Organize'}
           </button>
+          {busy && <button onClick={() => void window.learnit.cancelOrganize().catch((reason) => setError(message(reason)))}>Cancel</button>}
+          {state?.pending && (
+            <button onClick={saveAgain}>Try again</button>
+          )}
           {doc && flagsDrawer && (
             <button popoverTarget="flags-drawer">Flags</button>
           )}
         </div>
+        {blocked && <p role="alert">{blocked}</p>}
+        {otherRunning && <p>Another subject is being organized. Wait for it to finish.</p>}
         {!ready && claude.state && <ClaudeStatus compact />}
         {outcome && (
           <p className="done">
@@ -124,7 +148,7 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
             {outcome.overage && ' This used extra usage, billed to your account.'}
           </p>
         )}
-        {error && <p role="alert">{error}</p>}
+        {alert && <p role="alert">{alert}</p>}
       </div>
 
       {doc ? (

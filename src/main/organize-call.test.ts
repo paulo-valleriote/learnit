@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { REAL_PROGRAM, type ClaudeProgram } from './claude'
 import { ORGANIZE_MODEL } from './organize'
-import { parseStream, runOrganize } from './organize-call'
+import { OrganizeError, parseStream, runOrganize } from './organize-call'
 
 // Claude Code falso: o único `claude` que estes testes executam.
 const fake = resolve('src/main/fixtures/fake-claude.mjs')
@@ -16,6 +16,25 @@ const fakeProgram: ClaudeProgram = {
 let dir: string
 beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'learnit-call-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+// Espera uma condição (polling curto): o neto aparece e some de forma assíncrona.
+async function waitFor<T>(check: () => T | undefined, timeoutMs = 5_000): Promise<T> {
+  const until = Date.now() + timeoutMs
+  for (;;) {
+    const value = check()
+    if (value !== undefined) return value
+    if (Date.now() > until) throw new Error('timed out waiting')
+    await new Promise((done) => setTimeout(done, 50))
+  }
+}
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
 
 const stream = (lines: unknown[]) => lines.map((line) => JSON.stringify(line)).join('\n')
 
@@ -63,9 +82,35 @@ describe('parseStream', () => {
   })
 
   it('recusa resposta com erro, sem resultado ou fora de JSON', () => {
-    expect(() => parseStream(stream([{ type: 'result', is_error: true, result: 'x' }]))).toThrow()
-    expect(() => parseStream(stream([{ type: 'system' }]))).toThrow()
-    expect(() => parseStream('isto não é json\n')).toThrow()
+    expect(() => parseStream(stream([{ type: 'result', is_error: true, result: 'x' }]))).toThrow(OrganizeError)
+    expect(() => parseStream(stream([{ type: 'system' }]))).toThrow(OrganizeError)
+    expect(() => parseStream('isto não é json\n')).toThrow(OrganizeError)
+  })
+
+  it('resposta sem saída estruturada é quebrada (repetível); erro comum não é', () => {
+    expect(() => parseStream(stream([{ type: 'result', is_error: false, result: 'texto' }]))).toThrowError(
+      expect.objectContaining({ kind: 'broken' }),
+    )
+    expect(() => parseStream(stream([{ type: 'result', is_error: true }]))).toThrowError(expect.objectContaining({ kind: 'failed' }))
+  })
+
+  it('limite de uso esgotado: diz quando renova, sem ser tratado como falha comum', () => {
+    const at = Math.floor(Date.UTC(2026, 11, 3, 18, 0) / 1000)
+    const error = (() => {
+      try {
+        parseStream(
+          stream([
+            { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: at } },
+            { type: 'result', is_error: true, result: 'limit' },
+          ]),
+        )
+      } catch (caught) {
+        return caught as OrganizeError
+      }
+    })()
+    expect(error).toBeInstanceOf(OrganizeError)
+    expect(error?.kind).toBe('limit')
+    expect(error?.resetsAt).toBe(at)
   })
 })
 
@@ -85,7 +130,7 @@ describe('runOrganize', () => {
         FAKE_CLAUDE_OVERAGE: 'yes',
       },
       input: 'Assunto: Saga\n\n<nota numero="1">Texto</nota>',
-      timeoutMs: 20_000,
+      signal: new AbortController().signal,
     })
 
     const args = JSON.parse(readFileSync(argsFile, 'utf8')) as string[]
@@ -105,8 +150,45 @@ describe('runOrganize', () => {
 
   it('falha quando o claude não devolve resultado', async () => {
     await expect(
-      runOrganize({ program: fakeProgram, env: { ...process.env, FAKE_CLAUDE_OUTPUT: '' }, input: 'x', timeoutMs: 20_000 }),
-    ).rejects.toThrow()
+      runOrganize({ program: fakeProgram, env: { ...process.env, FAKE_CLAUDE_OUTPUT: '' }, input: 'x', signal: new AbortController().signal }),
+    ).rejects.toThrow(OrganizeError)
+  })
+
+  it('parar a geração mata o claude e o neto dele, sem esperar a saída fechar', async () => {
+    const pidFile = join(dir, 'pid.txt')
+    const controller = new AbortController()
+    const running = runOrganize({
+      program: fakeProgram,
+      env: { ...process.env, FAKE_CLAUDE_HANG: pidFile },
+      input: 'x',
+      signal: controller.signal,
+    })
+    const grandchild = await waitFor(() => (existsSync(pidFile) ? Number(readFileSync(pidFile, 'utf8')) : undefined))
+    const started = Date.now()
+    controller.abort(new OrganizeError('stopped', 'Cancelled. Nothing was saved.'))
+    await expect(running).rejects.toMatchObject({ kind: 'stopped', message: 'Cancelled. Nothing was saved.' })
+    expect(Date.now() - started).toBeLessThan(5_000)
+    expect(await waitFor(() => (alive(grandchild) ? undefined : true), 10_000)).toBe(true)
+  })
+
+  it('já parado antes de começar, nada roda', async () => {
+    const controller = new AbortController()
+    controller.abort(new OrganizeError('stopped', 'x'))
+    await expect(runOrganize({ program: fakeProgram, env: process.env, input: 'x', signal: controller.signal })).rejects.toMatchObject({
+      kind: 'stopped',
+    })
+  })
+
+  it('o limite de uso chega até quem chamou', async () => {
+    const at = Math.floor(Date.now() / 1000) + 3600
+    await expect(
+      runOrganize({
+        program: fakeProgram,
+        env: { ...process.env, FAKE_CLAUDE_LIMIT: String(at) },
+        input: 'x',
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toMatchObject({ kind: 'limit', resetsAt: at })
   })
 
   it('o programa real é o próprio arquivo encontrado', () => {

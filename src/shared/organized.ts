@@ -3,6 +3,9 @@
 /** Modelo único da v1 (spec, seção 7). */
 export const ORGANIZE_MODEL = 'claude-sonnet-5-5'
 
+/** Teto de palavras do Assunto para Organizar (spec, seção 8). */
+export const WORD_LIMIT = 12_000
+
 export type FlagType = 'possivel_erro' | 'contradicao' | 'lacuna'
 
 export interface OrganizedFlag {

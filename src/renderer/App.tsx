@@ -5,10 +5,15 @@ import { FirstUse } from './FirstUse'
 import { FolderMissing } from './FolderMissing'
 import { DownloadBar } from './DownloadBar'
 import { Library, type Guard } from './Library'
+import { useOrganizeRun } from './useOrganizeRun'
 
 export function App() {
   const [state, setState] = useState<FolderState>()
-  const [closing, setClosing] = useState<'text' | 'dictation'>()
+  const [closing, setClosing] = useState<'text' | 'dictation' | 'organize'>()
+  // Organizar rodando: o fechamento pergunta antes e mata a geração (spec, seção 7).
+  const organizing = useOrganizeRun()
+  const organizingRef = useRef(organizing)
+  organizingRef.current = organizing
   // Esperando o ditado terminar para fechar sozinho.
   const [waiting, setWaiting] = useState(false)
   const guard = useRef<Guard | undefined>(undefined)
@@ -24,6 +29,7 @@ export function App() {
     const offFolder = window.learnit.onFolderChange((missing) => setState((current) => current && { ...current, missing }))
     // Vale em qualquer tela, inclusive a de primeiro uso e a de pasta indisponível.
     const offClosing = window.learnit.onClosing(() => {
+      if (organizingRef.current) return setClosing('organize')
       if (!guard.current) return closeNow()
       if (!guard.current.flush()) return setClosing('text')
       // Ditado em curso: pergunta se espera o fim (que termina a fila) ou perde o que falta.
@@ -82,7 +88,7 @@ export function App() {
       <DownloadBar />
       {closing && (
         <ConfirmClose
-          dictating={closing === 'dictation'}
+          reason={closing}
           onKeep={() => {
             // Esperar só faz sentido com a fila andando; parada, o aviso do ditado (Try again / Discard) fica na tela.
             if (closing === 'dictation' && !guard.current?.halted()) setWaiting(true)

@@ -48,6 +48,21 @@ export interface OrganizeState {
   billedByKey: boolean
   consented: boolean
   doc?: OrganizedDoc
+  /** Palavras de todas as Notas legíveis do Assunto (o teto é `WORD_LIMIT`). */
+  words: number
+  /** Nota ilegível no Assunto: bloqueia Organizar. */
+  unreadable?: { title: string; reason: string }
+  /** Versão pronta que não entrou (a Lixeira falhou): "Try again" a salva sem gerar de novo. */
+  pending?: boolean
+  /** Frase da última tentativa deste Assunto que não gravou (erro ou cancelamento). */
+  failure?: string
+}
+
+/** Geração em andamento, para a barra inferior e o fechamento do app. */
+export interface OrganizeRun {
+  subject: string
+  /** Instante de início (ms desde a época). */
+  started: number
 }
 
 /** Resultado de uma geração que terminou e foi gravada. */
@@ -114,6 +129,12 @@ export interface Api {
   consentOrganize(): Promise<void>
   /** Gera a Versão organizada do Assunto e grava o arquivo. */
   organize(subject: string): Promise<OrganizeOutcome>
+  /** Para a geração em andamento: nada é gravado. */
+  cancelOrganize(): Promise<void>
+  /** Salva a Versão pronta que a Lixeira não deixou entrar ("Try again"), sem gerar de novo. */
+  saveOrganized(): Promise<void>
+  getOrganizeRun(): Promise<OrganizeRun | undefined>
+  onOrganizeRun(listener: (run: OrganizeRun | undefined) => void): () => void
   onDictationInterrupt(listener: (reason: DictationInterrupt) => void): () => void
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>

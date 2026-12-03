@@ -1,15 +1,29 @@
 // A chamada isolada ao `claude` para Organizar (spec, seção 7). Único lugar que fala com o Claude Code nessa geração.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ClaudeProgram } from './claude'
 import { ORGANIZE_MODEL, SCHEMA, SYSTEM_PROMPT } from './organize'
 
-/** Teto de 5 minutos por geração (spec, seção 8). */
-export const ORGANIZE_TIMEOUT_MS = 5 * 60 * 1000
 const MAX_OUTPUT = 16 * 1024 * 1024
 const MAX_TOKENS = '64000'
+
+/**
+ * Falha de uma geração. `kind`: `limit` (uso esgotado, com `resetsAt` em segundos Unix), `broken` (resposta sem saída
+ * estruturada: repetível), `failed` (sem resultado, rede ou sobrecarga) e `stopped` (cancelada, sem prazo, Assunto excluído).
+ * `message` já é a frase para a pessoa.
+ */
+export class OrganizeError extends Error {
+  constructor(
+    readonly kind: 'limit' | 'broken' | 'failed' | 'stopped' | 'refused',
+    message: string,
+    readonly resetsAt?: number,
+  ) {
+    super(message)
+    this.name = 'OrganizeError'
+  }
+}
 
 export interface Usage {
   /** Percentual já usado das janelas, quando a resposta traz (`utilization` é fração nas execuções reais). */
@@ -37,7 +51,7 @@ function find(value: unknown, key: string): unknown {
   return undefined
 }
 
-/** Lê a saída `stream-json`: o último `result` e o uso das janelas. Sem resultado ou com erro, lança. */
+/** Lê a saída `stream-json`: o último `result` e o uso das janelas. Falha com `OrganizeError`. */
 export function parseStream(stdout: string): { value: unknown; usage: Usage } {
   // Linha que não é JSON (aviso solto no stdout) é ignorada; sem resultado, a chamada falha.
   const events = stdout.split('\n').flatMap((line) => {
@@ -47,11 +61,16 @@ export function parseStream(stdout: string): { value: unknown; usage: Usage } {
       return []
     }
   })
-  const result = [...events].reverse().find((event) => event.type === 'result')
-  if (!result || result.is_error || result.structured_output === undefined) {
-    throw new Error('Claude Code did not return a result')
-  }
   const limits = events.filter((event) => event.type === 'rate_limit_event')
+  // Limite esgotado: não é repetido; a pessoa vê quando renova.
+  if (find(limits, 'status') === 'rejected') {
+    const resetsAt = find(limits, 'resetsAt')
+    const when = typeof resetsAt === 'number' ? ` It renews at ${new Date(resetsAt * 1000).toLocaleString('en-US')}.` : ''
+    throw new OrganizeError('limit', `Claude Code's usage limit is reached.${when} Nothing was saved.`, typeof resetsAt === 'number' ? resetsAt : undefined)
+  }
+  const result = [...events].reverse().find((event) => event.type === 'result')
+  if (!result || result.is_error) throw new OrganizeError('failed', 'Claude Code did not return a result. Nothing was saved. Organize again.')
+  if (result.structured_output === undefined) throw new OrganizeError('broken', 'Claude Code returned no structured result.')
   const windows = find(limits, 'unifiedWindows')
   const usage: Usage = {
     fiveHour: percent(find(windows, 'five_hour')),
@@ -61,33 +80,55 @@ export function parseStream(stdout: string): { value: unknown; usage: Usage } {
   return { value: result.structured_output, usage }
 }
 
-/** Roda o processo com a entrada, sem shell, com prazo e teto de saída. Devolve a saída mesmo se o código for diferente de zero. */
-function spawnClaude(
-  cmd: { file: string; args: string[]; env: NodeJS.ProcessEnv },
-  input: string,
-  cwd: string,
-  timeoutMs: number,
-): Promise<string> {
+/**
+ * Mata o `claude` e o que ele começou. Windows: a árvore inteira (`taskkill /T`), por caminho absoluto. Outros: o grupo
+ * do processo (o filho foi criado como líder do grupo). Síncrono: o app pode estar fechando.
+ */
+export function killTree(child: ChildProcess): void {
+  if (child.pid === undefined) return
+  if (process.platform === 'win32') {
+    const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe')
+    spawnSync(taskkill, ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true })
+    return
+  }
+  try {
+    process.kill(-child.pid, 'SIGKILL')
+  } catch {
+    child.kill('SIGKILL')
+  }
+}
+
+/**
+ * Roda o processo com a entrada, sem shell. Parar (`signal`) mata a árvore e rejeita na hora, sem esperar a saída
+ * fechar. O motivo da parada é o `signal.reason` (um `OrganizeError`).
+ */
+function spawnClaude(cmd: { file: string; args: string[]; env: NodeJS.ProcessEnv }, input: string, cwd: string, signal: AbortSignal): Promise<string> {
   return new Promise((ok, fail) => {
-    const child = spawn(cmd.file, cmd.args, { cwd, env: cmd.env, windowsHide: true, shell: false })
+    if (signal.aborted) return fail(signal.reason)
+    const child = spawn(cmd.file, cmd.args, {
+      cwd,
+      env: cmd.env,
+      windowsHide: true,
+      shell: false,
+      detached: process.platform !== 'win32',
+    })
     let out = ''
-    const kill = (reason: string) => {
-      child.kill()
-      fail(new Error(reason))
+    const stop = (error: unknown) => {
+      signal.removeEventListener('abort', onAbort)
+      killTree(child)
+      fail(error)
     }
-    const timer = setTimeout(() => kill('Claude Code timed out'), timeoutMs)
+    const onAbort = () => stop(signal.reason)
+    signal.addEventListener('abort', onAbort, { once: true })
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => {
       out += chunk
-      if (out.length > MAX_OUTPUT) kill('Claude Code output too large')
+      if (out.length > MAX_OUTPUT) stop(new OrganizeError('failed', 'Claude Code returned too much text. Nothing was saved.'))
     })
     child.stderr.resume()
-    child.on('error', (error) => {
-      clearTimeout(timer)
-      fail(error)
-    })
+    child.on('error', (error) => stop(error))
     child.on('close', () => {
-      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
       ok(out)
     })
     child.stdin.on('error', () => {})
@@ -105,22 +146,23 @@ export interface OrganizeCall {
 /**
  * Chama o `claude` com os argumentos da seção 7: sem ferramentas, sem configurações, sem MCP, sem sessão,
  * em pasta temporária vazia. As Notas entram pela entrada padrão. A conta ativa é a da própria pessoa.
+ * O prazo e o cancelamento vêm de fora, pelo `signal` (organize-job.ts).
  */
 export async function runOrganize({
   program,
   env,
   input,
   system = SYSTEM_PROMPT,
-  timeoutMs = ORGANIZE_TIMEOUT_MS,
+  signal,
 }: {
   program: ClaudeProgram
   env: NodeJS.ProcessEnv
   input: string
   system?: string
-  timeoutMs?: number
+  signal: AbortSignal
 }): Promise<OrganizeCall> {
   const file = program.locate(env)
-  if (!file) throw new Error('Claude Code not found')
+  if (!file) throw new OrganizeError('failed', 'Claude Code not found.')
   const args = [
     '-p',
     '--model',
@@ -147,7 +189,7 @@ export async function runOrganize({
   const started = Date.now()
   const cwd = await mkdtemp(join(tmpdir(), 'learnit-organize-'))
   try {
-    const stdout = await spawnClaude(cmd, input, cwd, timeoutMs)
+    const stdout = await spawnClaude(cmd, input, cwd, signal)
     return { ...parseStream(stdout), seconds: (Date.now() - started) / 1000 }
   } finally {
     await rm(cwd, { recursive: true, force: true })
