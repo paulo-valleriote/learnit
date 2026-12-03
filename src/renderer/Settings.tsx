@@ -1,19 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { isTheme, THEMES, type Theme } from '../shared/theme'
+import type { ModelState } from '../shared/api'
 import { message } from './message'
+import { percent, useModel } from './useModel'
 
 const LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
 interface Props {
   folder: string
   onChangeFolder: () => Promise<void>
+  onModel: () => void
 }
 
-export function Settings({ folder, onChangeFolder }: Props) {
+const modelLabel = (state: ModelState) => {
+  if (state.status === 'ready') return 'Ready'
+  if (state.status === 'downloading') return `Downloading, ${percent(state)}%`
+  if (state.status === 'partial') return `Partly downloaded, ${percent(state)}%`
+  return 'Not downloaded'
+}
+
+export function Settings({ folder, onChangeFolder, onModel }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [theme, setTheme] = useState<Theme>('system')
   const [error, setError] = useState('')
   const [logsError, setLogsError] = useState('')
+  const model = useModel()
 
   useEffect(() => {
     void window.learnit.getTheme().then(setTheme)
@@ -57,6 +68,15 @@ export function Settings({ folder, onChangeFolder }: Props) {
             Choose another folder
           </button>
           {error && <p role="alert">{error}</p>}
+        </section>
+        <section className="model" aria-labelledby="model-title-settings">
+          <h2 id="model-title-settings">Transcription model</h2>
+          <p>{model ? `${modelLabel(model)} (medium, about 514 MB)` : 'Checking…'}</p>
+          {model && model.status !== 'ready' && model.status !== 'downloading' && (
+            <button onClick={() => { dialog.current?.close(); onModel() }}>
+              {model.status === 'partial' ? 'Resume download' : 'Download'}
+            </button>
+          )}
         </section>
         <section className="privacy" aria-labelledby="privacy-title">
           <h2 id="privacy-title">Privacy</h2>

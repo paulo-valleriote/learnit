@@ -5,6 +5,7 @@ import { drawersFor } from './layout'
 import { message } from './message'
 import { NO_EDITOR, NoteEditor } from './NoteEditor'
 import { Settings } from './Settings'
+import { ModelDialog } from './ModelDialog'
 import { Unreadable } from './Unreadable'
 
 interface Open {
@@ -58,6 +59,7 @@ export function Library({
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState<'note' | 'subject'>()
+  const [modelOpen, setModelOpen] = useState(false)
   const editor = useRef(NO_EDITOR)
   const opening = useRef(0)
   const drawers = useDrawers()
@@ -299,7 +301,7 @@ export function Library({
             </li>
           ))}
         </ul>
-        <Settings folder={folder} onChangeFolder={changeFolder} />
+        <Settings folder={folder} onChangeFolder={changeFolder} onModel={() => setModelOpen(true)} />
       </nav>
       <section
         id="notes-drawer"
@@ -351,9 +353,14 @@ export function Library({
           )}
         </div>
         {subject && (
-          <button className="add-note" onClick={addNote}>
-            + Note
-          </button>
+          <div className="add-row">
+            <button className="add-note" onClick={addNote}>
+              + Note
+            </button>
+            <button className="add-note" onClick={() => setModelOpen(true)}>
+              Dictate
+            </button>
+          </div>
         )}
         <ul>
           {notes.map((note) => (
@@ -435,6 +442,7 @@ export function Library({
           />
         )}
       </main>
+      <ModelDialog open={modelOpen} onClose={() => setModelOpen(false)} />
       {deleting && (
         <ConfirmDelete
           name={deleting === 'note' ? open!.note.title : subject!}

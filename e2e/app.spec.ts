@@ -351,6 +351,19 @@ test('Configurações: aviso de privacidade e "Open logs folder" abre a pasta do
   expect(content).not.toContain(notesFolder)
 })
 
+test('modelo de transcrição: Configurações mostra o estado e a confirmação tem o aviso de licença', async () => {
+  // Nada é baixado: a confirmação só é aberta e fechada.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await expect(settings).toContainText('Not downloaded')
+  await settings.getByRole('button', { name: 'Download' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Transcription model' })
+  await expect(confirm).toContainText('License: MIT')
+  await expect(confirm.getByRole('button', { name: 'Download' })).toBeVisible()
+  await confirm.getByRole('button', { name: 'Close' }).click()
+  await expect(confirm).toBeHidden()
+})
+
 test('uma segunda instância encerra sem abrir outra janela', async () => {
   const second = spawn(executablePath, args, { stdio: 'ignore' })
   try {

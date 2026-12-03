@@ -3,6 +3,7 @@ import type { FolderState } from '../shared/api'
 import { ConfirmClose } from './ConfirmClose'
 import { FirstUse } from './FirstUse'
 import { FolderMissing } from './FolderMissing'
+import { DownloadBar } from './DownloadBar'
 import { Library, type Guard } from './Library'
 
 export function App() {
@@ -57,6 +58,7 @@ export function App() {
         ) : (
           <FirstUse suggested={state.suggested} onDone={(folder) => setState({ ...state, folder })} />
         ))}
+      <DownloadBar />
       {closing && <ConfirmClose onKeep={() => setClosing(false)} onClose={closeNow} />}
     </>
   )

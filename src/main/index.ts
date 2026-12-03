@@ -49,6 +49,7 @@ import {
   saveNote,
 } from './notes'
 import { openWebLink } from './links'
+import { createModelManager, MODEL } from './model'
 import { loadSettings, saveSettings, type Settings } from './settings'
 import { claimSingleInstance } from './single-instance'
 import { createLog, errorCode } from './log'
@@ -291,6 +292,16 @@ function start(): void {
     const error = await shell.openPath(app.getPath('logs'))
     if (error) throw new Error(error)
   })
+  // Modelo de transcrição: baixado só quando a pessoa confirma; o andamento vai por `model:changed`.
+  const models = createModelManager({
+    dir: join(app.getPath('userData'), 'models'),
+    model: MODEL,
+    emit: (state) => mainWindow?.webContents.send('model:changed', state),
+    log: (event, fields) => log.write(event, fields),
+  })
+  handle('model:get', () => models.get())
+  handle('model:start', () => models.start())
+  handle('model:cancel', () => models.cancel())
   handle('window:close', () => {
     closing = true
     mainWindow?.close()
