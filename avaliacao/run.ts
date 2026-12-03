@@ -3,7 +3,8 @@
 // Uso: npm run avaliacao -- (--falso <resposta.json> | --real) [--caso id,id] [--pasta <dir>] [--plano] [--sim]
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline/promises'
-import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { delimiter, isAbsolute, join } from 'node:path'
 import { REAL_PROGRAM, type ClaudeProgram } from '../src/main/claude'
 import { billedByApi, ORGANIZE_MODEL, organizeInput, SYSTEM_PROMPT } from '../src/main/organize'
 import { OrganizeError, runOrganize } from '../src/main/organize-call'
@@ -55,7 +56,14 @@ const entradaDo = (caso: Caso) =>
 
 /** Programa do `claude`: o real (só com --real) ou o falso (--falso), que responde o arquivo dado. */
 function programaDo(): { program: ClaudeProgram; env: NodeJS.ProcessEnv } {
-  if (real) return { program: REAL_PROGRAM, env: process.env }
+  if (real) {
+    // Variáveis de uma sessão do Claude Code que esteja rodando o script não podem influir na chamada.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([nome]) => !/^CLAUDE(CODE$|_)/.test(nome)))
+    if (process.platform === 'win32') return { program: REAL_PROGRAM, env }
+    // Fora do Windows (WSL) o executável se chama `claude`; só entradas absolutas do PATH, como no app.
+    const locate = () => (env.PATH ?? '').split(delimiter).filter(isAbsolute).map((dir) => join(dir, 'claude')).find((c) => existsSync(c))
+    return { program: { locate, command: REAL_PROGRAM.command }, env }
+  }
   const resposta = join(process.cwd(), falso!)
   return {
     program: {
