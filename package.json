@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "npm run build:main && npm run build:preload && npm run build:renderer",
+    "build": "npm run build:main && npm run build:preload && npm run build:renderer && node scripts/third-party-notices.mjs",
     "build:main": "esbuild src/main/index.ts --bundle --platform=node --format=cjs --external:electron --define:__E2E__=false --outfile=out/main/index.js",
     "build:main:e2e": "esbuild src/main/index.ts --bundle --platform=node --format=cjs --external:electron --define:__E2E__=true --outfile=out/main/index.js",
     "build:e2e": "npm run build:main:e2e && npm run build:preload && npm run build:renderer",
@@ -69,7 +69,18 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "learnit-setup-${version}.${ext}"
-    }
+      "artifactName": "learnit-setup-${version}.${ext}",
+      "include": "build/installer.nsh"
+    },
+    "extraResources": [
+      {
+        "from": "dist/engine",
+        "to": "engine"
+      },
+      {
+        "from": "dist/THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      }
+    ]
   }
 }

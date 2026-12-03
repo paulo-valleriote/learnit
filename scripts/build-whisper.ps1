@@ -50,6 +50,8 @@ $engine = "$OutDir\engine"
 New-Item -ItemType Directory -Force $engine | Out-Null
 $bin = "$build\bin\Release"
 Copy-Item "$bin\whisper-server.exe", "$bin\whisper.dll", "$bin\ggml*.dll" $engine
+# Licença do whisper.cpp (ggml faz parte da mesma árvore): vai junto, como o instalador exige.
+Copy-Item "$src\LICENSE" "$engine\LICENSE-whisper.cpp.txt"
 
 # Runtime do Visual C++ ao lado do motor: o PC da pessoa pode não ter.
 $redistVersion = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt" -Raw).Trim()
