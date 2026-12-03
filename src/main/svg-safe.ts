@@ -35,6 +35,15 @@ const CLASS_SELECTOR = /^\.[A-Za-z_][\w-]*(\s*,\s*\.[A-Za-z_][\w-]*)*$/
 const ENTITY = /&(?:(amp|lt|gt|quot|apos)|#([0-9]{1,7})|#x([0-9a-fA-F]{1,6}));/y
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 const NAME = /^[A-Za-z_][\w.:-]*$/
+// Caracteres que o XML 1.0 não aceita e surrogates soltos (linear: um caractere por vez).
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+
+/** Tira o que o XML não aceita (usado no texto que o código desenha). */
+export const stripXmlControls = (text: string): string => text.replace(CONTROL, '')
+
+/** Caractere permitido pelo XML 1.0 (Char). */
+const xmlChar = (code: number): boolean =>
+  code === 9 || code === 10 || code === 13 || (code >= 0x20 && code <= 0xd7ff) || (code >= 0xe000 && code <= 0xfffd) || (code >= 0x10000 && code <= 0x10ffff)
 
 class Reject extends Error {}
 function fail(reason: string): never {
@@ -70,7 +79,7 @@ function decode(raw: string): string {
     const [whole, named, decimal, hex] = match
     const code = decimal !== undefined ? Number(decimal) : hex !== undefined ? parseInt(hex, 16) : NaN
     if (named !== undefined) out += NAMED[named]
-    else if (code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)) out += String.fromCodePoint(code)
+    else if (xmlChar(code)) out += String.fromCodePoint(code)
     else fail('referência numérica inválida')
     at += whole.length
   }
@@ -129,6 +138,7 @@ function parse(source: string): Element {
     if (!match || !NAME.test(match[1]!)) fail('tag inválida')
     at += match[0].length
     const attrs: { name: string; value: string }[] = []
+    const names = new Set<string>()
     const attr = /\s+([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/y
     for (;;) {
       attr.lastIndex = at
@@ -136,7 +146,8 @@ function parse(source: string): Element {
       if (!found) break
       const value = found[2] ?? found[3] ?? ''
       if (value.includes('<')) fail('atributo inválido')
-      if (attrs.some((item) => item.name === found[1])) fail('atributo repetido')
+      if (names.has(found[1]!)) fail('atributo repetido')
+      names.add(found[1]!)
       attrs.push({ name: found[1]!, value: decode(value) })
       at = attr.lastIndex
     }
@@ -173,12 +184,17 @@ function parse(source: string): Element {
   return root
 }
 
+// Sem regex: cada declaração é partida no primeiro `:` (um passo linear, sem retrocesso).
 function checkDeclarations(text: string): void {
   for (const declaration of text.split(';')) {
-    if (declaration.trim() === '') continue
-    const match = /^\s*([a-zA-Z-]+)\s*:\s*(.+?)\s*$/.exec(declaration)
-    if (!match || !CSS_PROPERTIES.has(match[1]!.toLowerCase())) fail(`propriedade CSS não permitida: ${match?.[1] ?? '?'}`)
-    checkValue(match[2]!)
+    const trimmed = declaration.trim()
+    if (trimmed === '') continue
+    const colon = trimmed.indexOf(':')
+    const property = colon === -1 ? '' : trimmed.slice(0, colon).trim().toLowerCase()
+    if (!CSS_PROPERTIES.has(property)) fail(`propriedade CSS não permitida: ${property || '?'}`)
+    const value = trimmed.slice(colon + 1).trim()
+    if (value === '') fail('valor CSS vazio')
+    checkValue(value)
   }
 }
 
@@ -212,8 +228,8 @@ function check(element: Element, root: boolean): void {
   if (root && element.local !== 'svg') fail('a raiz precisa ser svg')
   for (const item of element.attrs) {
     if (item.name.startsWith('xmlns')) {
-      // Declaração de namespace: só o do SVG, com qualquer prefixo. Atributos com prefixo (xlink:href etc.) são recusados.
-      if (item.value !== SVG_NS) fail('namespace não permitido')
+      // Só a declaração padrão, com o namespace do SVG: prefixos e outros namespaces são recusados.
+      if (item.name !== 'xmlns' || item.value !== SVG_NS) fail('namespace não permitido')
       continue
     }
     if (item.name.includes(':') && item.name !== 'xml:space') fail(`atributo com prefixo: ${item.name}`)
@@ -246,6 +262,9 @@ const escape = (text: string, attribute: boolean) => {
 /** Confere e reescreve. Qualquer violação recusa o SVG com o motivo (sem saneamento). */
 export function checkSvg(source: string): SvgCheck {
   if (Buffer.byteLength(source, 'utf8') > SVG_LIMITS.bytes) return { ok: false, reason: 'SVG grande demais (tamanho)' }
+  // Caractere que o XML não aceita (ou surrogate solto) recusa o SVG inteiro, sem remover nada.
+  CONTROL.lastIndex = 0
+  if (CONTROL.test(source)) return { ok: false, reason: 'caractere de controle não permitido' }
   try {
     const root = parse(source)
     check(root, true)

@@ -88,9 +88,30 @@ describe('SVG: lista de permissões (spec, seção 10)', () => {
     expect(checkSvg(svg('<rect xmlns:q="http://exemplo.invalid/" q:x="1"/>')).ok).toBe(false)
   })
 
-  it('aceita o prefixo do SVG e recusa raiz que não é svg', () => {
-    ok(`<s:svg xmlns:s="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><s:rect/></s:svg>`)
+  it('recusa prefixo de namespace (só xmlns exato) e raiz que não é svg', () => {
+    expect(checkSvg(`<s:svg xmlns:s="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><s:rect/></s:svg>`).ok).toBe(false)
+    expect(checkSvg(svg('', `<svg ${NS} xmlns:s="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">`)).ok).toBe(false)
     expect(reason(`<html ${NS}/>`)).toMatch(/raiz|elemento/)
+  })
+
+  it('recusa caractere de controle e entidade numérica que o XML não aceita', () => {
+    expect(checkSvg(svg('<text>a\u0001b</text>')).ok).toBe(false)
+    expect(checkSvg(svg('<text>&#1;</text>')).ok).toBe(false)
+    expect(checkSvg(svg('<text>&#9;&#10;ok</text>')).ok).toBe(true)
+  })
+
+  it('recusa atributo repetido também com espaços entre eles', () => {
+    expect(checkSvg(svg('<rect fill="red"   fill="blue"/>')).ok).toBe(false)
+  })
+
+  it('CSS hostil de 290 KB é conferido em tempo folgado (sem retrocesso)', () => {
+    const value = 'a' + ' '.repeat(200_000) + '!'
+    const started = Date.now()
+    const result = checkSvg(svg(`<rect style="fill:${value}"/>`))
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect(result.ok).toBe(true)
+    const sheet = checkSvg(svg(`<style>.a{fill:red${' '.repeat(200_000)}}</style>`))
+    expect(sheet.ok).toBe(true)
   })
 
   it('exige viewBox 0 0 1280 720 e um só elemento raiz', () => {

@@ -86,6 +86,20 @@ describe('Slides no disco', () => {
     expect(readSlides(root, 'Saga')?.broken).toBe(true)
   })
 
+  it('slides.json com nome de arquivo fora da regra não está completo', async () => {
+    const staged = stageSlides(root, 'Saga', built())
+    const json = join(root, 'Saga', '_generated', staged, SLIDES_FOLDER, SLIDES_JSON)
+    writeFileSync(json, readFileSync(json, 'utf8').replace('"01.svg"', '"..\\01.svg"'))
+    expect(SLIDES_ENTRY.complete(join(root, 'Saga', '_generated', staged, SLIDES_FOLDER))).toBe(false)
+  })
+
+  it('SVG editado depois de lido é conferido de novo (sem confiar no que já foi lido)', async () => {
+    await commit(stageSlides(root, 'Saga', built()))
+    expect(readSlides(root, 'Saga')!.slides[0]!.svg).toBeDefined()
+    writeFileSync(join(folder(), '01.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><script/></svg>')
+    expect(readSlides(root, 'Saga')!.slides[0]).toMatchObject({ invalid: true })
+  })
+
   it('um SVG enorme na leitura é recusado sem ser lido', async () => {
     await commit(stageSlides(root, 'Saga', built()))
     writeFileSync(join(folder(), '01.svg'), 'x'.repeat(400 * 1024))

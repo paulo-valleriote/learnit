@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ClaudeProgram } from './claude'
-import type { OrganizeOutcome, OrganizeRun, OrganizeState, SlidesOutcome, SlidesState } from '../shared/api'
+import type { ClaudeState, OrganizeOutcome, OrganizeRun, OrganizeState, SlidesOutcome, SlidesState } from '../shared/api'
 import { ORGANIZE_MODEL, billedByApi, chronological, hashNote, organizeBlock, organizeInput, parseOrganized, renderOrganized, type NoteText } from './organize'
 import { ORGANIZE_TIMEOUT_MS, startJob } from './organize-job'
 import { OrganizeError, runGeneration, type OrganizeCall } from './organize-call'
@@ -23,6 +23,10 @@ import { WORD_LIMIT, type OrganizedDoc } from '../shared/organized'
 export type GenerationKind = 'organize' | 'slides'
 
 export const SLIDES_TIMEOUT_MS = 4 * 60 * 1000
+
+/** Frase para a pessoa, com o próximo passo: o comando que o estado indica, e "Check again". */
+export const notReady = (state: ClaudeState): string =>
+  `Claude Code is not ready. ${state.command ? `Run ${state.command}, then press Check again.` : 'Press Check again.'}`
 
 /** Nota lida para a geração: número, título, data, texto e o hash do conteúdo (o que o arquivo guarda). */
 interface Source extends NoteText {
@@ -111,7 +115,8 @@ export interface GenerationDeps {
   root(): string
   /** O aviso de privacidade foi confirmado (vale para as duas gerações). */
   consented(): boolean
-  claudeReady(): Promise<boolean>
+  /** Estado atual do Claude Code (o comando para resolver, se houver, vai para a mensagem). */
+  claude(): Promise<ClaudeState>
   program: ClaudeProgram
   env: NodeJS.ProcessEnv
   trash(path: string): Promise<void>
@@ -196,7 +201,8 @@ export function createGenerations(deps: GenerationDeps) {
     failure = undefined
     emitRun()
     try {
-      if (!(await deps.claudeReady())) throw new Error('Claude Code is not ready. Check it above.')
+      const claude = await deps.claude()
+      if (claude.status !== 'ready') throw new Error(notReady(claude))
       const made = await spec.generate({ subject, notes, program: deps.program, env: deps.env, signal: current.signal })
       // Renomeado pelo app: o resultado vai para o nome novo; excluído: nada é gravado (a geração já parou).
       const target = current.subject()

@@ -356,7 +356,7 @@ function start(): void {
   const generations = createGenerations({
     root,
     consented: () => settings.organizeConsent === true,
-    claudeReady: async () => (await claude.get()).status === 'ready',
+    claude: () => claude.get(),
     program,
     env: process.env,
     trash,

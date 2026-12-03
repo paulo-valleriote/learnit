@@ -68,6 +68,12 @@ describe('desenho do código', () => {
     expect(long).not.toContain('<b>')
   })
 
+  it('caractere de controle no texto não chega ao SVG', () => {
+    const svg = drawSlide({ ...topicos, titulo: 'Oi\u0001\u0007 tudo' }, 'pt-BR')
+    expect(svg).not.toMatch(/[\u0000-\u0008]/)
+    expect(checkSvg(svg).ok).toBe(true)
+  })
+
   it('o rótulo de revisão segue o idioma das Notas', () => {
     expect(drawSlide(revisao, 'pt-BR')).toContain('REVISÃO')
     expect(drawSlide(revisao, 'en-US')).toContain('REVIEW')

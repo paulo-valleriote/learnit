@@ -1,7 +1,7 @@
 // Slides (spec, seção 9): prompt, schema, conferência da saída e montagem dos arquivos. Funções puras; a chamada ao
 // `claude` fica em organize-call.ts. Híbrido: o código desenha capa, tópicos e revisão; o diagrama é SVG do modelo.
 import { CONTENT_POLICY } from './content-policy'
-import { checkSvg, SVG_VIEWBOX } from './svg-safe'
+import { checkSvg, stripXmlControls, SVG_VIEWBOX } from './svg-safe'
 import { type FlagType } from '../shared/organized'
 import {
   SLIDE_PALETTE as PAL,
@@ -160,8 +160,9 @@ export function wrap(text: string, width: number): string[] {
 const escapeXml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 
+// Texto da pessoa ou do modelo: caracteres que o XML não aceita saem antes de desenhar.
 const text = (x: number, y: number, size: number, fill: string, body: string, weight = 400) =>
-  `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}">${escapeXml(body)}</text>`
+  `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}">${escapeXml(stripXmlControls(body))}</text>`
 
 const frame = (body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SVG_VIEWBOX}" font-family="Segoe UI, sans-serif">` +
