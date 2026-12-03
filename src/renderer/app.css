@@ -270,3 +270,45 @@ dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
 }
 .subjects.drawer { width: 200px; background: var(--base); }
 .drawer:not(:popover-open) { display: none; }
+
+/* Versão organizada (spec, seções 4 e 5): bloco de geração, documento somente leitura e Avisos ao lado. */
+.organized { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.generate { display: flex; flex: none; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 32px 8px; }
+.generate .send { margin: 0; color: var(--fraco); }
+.generate .actions { display: flex; gap: 8px; }
+.generate .done { margin: 0; color: var(--fraco); font-size: 12px; }
+.generate [role='alert'] { margin: 0; }
+.organized-body { display: flex; flex: 1; min-height: 0; }
+.organized .document { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 16px 32px 32px; font-size: 15px; line-height: 1.65; }
+.organized .document > *, .organized .flags li > * { max-width: 68ch; }
+.organized .document h2 { margin: 24px 0 8px; padding: 0; font-size: 18px; color: inherit; }
+.organized .document > h2:first-child { margin-top: 0; }
+.organized .document p { margin: 0 0 12px; }
+.organized .document > p:first-of-type:not(:empty) { font-size: 12px; color: var(--fraco); }
+.organized .document a.source { color: var(--acao-texto); text-decoration: none; }
+.organized .document a.source:hover { text-decoration: underline; }
+
+/* Trecho marcado: marca-texto; o tipo de Aviso aparece no sublinhado (cheio, duplo ou tracejado). */
+.organized a.flag { color: inherit; background: var(--sel); text-decoration: underline solid var(--erro-f); text-underline-offset: 3px; }
+.organized a.flag.possivel_erro { text-decoration: underline wavy var(--erro-f); }
+.organized a.flag.contradicao { text-decoration: underline double var(--contra-f); }
+.organized a.flag.lacuna { text-decoration: underline dashed var(--lacuna-f); }
+.organized a.flag.on { background: var(--atencao-f); }
+
+/* Avisos: cartões com número, no lado do documento ou em gaveta. */
+.flags { flex: none; width: 288px; padding: 16px; overflow: auto; border-left: 1px solid var(--linha); background: var(--coluna); }
+.flags h2 { padding: 0 0 8px; color: inherit; }
+.flags p { margin: 0; color: var(--fraco); }
+.flags ol { margin: 0; padding: 0; list-style: none; }
+.flags li { margin-bottom: 8px; padding: 12px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); }
+.flags li.on { border-color: var(--acao-texto); }
+.flags li.possivel_erro strong { color: var(--erro-f); }
+.flags li.contradicao strong { color: var(--contra-f); }
+.flags li.lacuna strong { color: var(--lacuna-f); }
+.flags li > strong { display: block; margin-bottom: 4px; }
+.flags li p { font-size: 13px; color: inherit; }
+.flags blockquote { margin: 8px 0 0; padding-left: 8px; border-left: 2px solid var(--linha); color: var(--fraco); }
+
+/* Gaveta de Avisos: à direita, sob a barra de título. */
+.flags.drawer { inset: 36px 0 0 auto; width: 288px; margin: 0; border: 0; border-left: 1px solid var(--linha); border-radius: var(--raio-g) 0 0 var(--raio-g); }
+.organized .empty { padding: 16px 32px; color: var(--fraco); }

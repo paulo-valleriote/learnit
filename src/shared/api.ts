@@ -1,4 +1,5 @@
 import type { Theme } from './theme'
+import type { OrganizedDoc } from './organized'
 
 export interface NoteInfo {
   file: string
@@ -38,6 +39,24 @@ export interface ClaudeState {
   version?: string
   minimum: string
   command?: string
+}
+
+/** Estado de Organizar no Assunto: `doc` ausente se ainda não foi gerada. */
+export interface OrganizeState {
+  notes: number
+  /** Há key de API no ambiente: a chamada é cobrada na conta de API da pessoa. */
+  billedByKey: boolean
+  consented: boolean
+  doc?: OrganizedDoc
+}
+
+/** Resultado de uma geração que terminou e foi gravada. */
+export interface OrganizeOutcome {
+  doc: OrganizedDoc
+  seconds: number
+  fiveHour?: number
+  sevenDay?: number
+  overage: boolean
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -88,6 +107,13 @@ export interface Api {
   /** Refaz a busca ("Check again"); o resultado chega a todas as telas por `onClaudeChange`. */
   checkClaude(): Promise<void>
   onClaudeChange(listener: (state: ClaudeState) => void): () => void
+  onDictationInterrupt(listener: (reason: DictationInterrupt) => void): () => void
+  /** Estado de Organizar no Assunto. */
+  getOrganized(subject: string): Promise<OrganizeState>
+  /** Confirma o aviso de privacidade (uma vez). */
+  consentOrganize(): Promise<void>
+  /** Gera a Versão organizada do Assunto e grava o arquivo. */
+  organize(subject: string): Promise<OrganizeOutcome>
   onDictationInterrupt(listener: (reason: DictationInterrupt) => void): () => void
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>

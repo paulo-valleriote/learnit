@@ -16,6 +16,11 @@ describe('configurações em disco', () => {
     expect(loadSettings(file)).toEqual({ theme: 'system' })
   })
 
+  it('guarda o aviso de privacidade confirmado de Organizar', () => {
+    saveSettings(file, { theme: 'system', organizeConsent: true })
+    expect(loadSettings(file)).toEqual({ theme: 'system', organizeConsent: true })
+  })
+
   it('devolve o que foi salvo', () => {
     const settings = { theme: 'dark' as const, folder: 'C:\\Notas', window: { bounds: { x: 1, y: 2, width: 900, height: 700 }, maximized: true } }
     saveSettings(file, settings)
@@ -23,7 +28,7 @@ describe('configurações em disco', () => {
     expect(readdirSync(join(dir, 'user data'))).toEqual(['settings.json'])
   })
 
-  it.each(['{ quebrado', 'null', '{"theme":"azul"}', '{"theme":"dark","folder":1}', '{"theme":"dark","window":{"bounds":{"x":"1"}}}'])(
+  it.each(['{ quebrado', 'null', '{"theme":"azul"}', '{"theme":"dark","folder":1}', '{"theme":"dark","organizeConsent":"sim"}', '{"theme":"dark","window":{"bounds":{"x":"1"}}}'])(
     'guarda o arquivo corrompido com outro nome e volta aos padrões: %s',
     (content) => {
       saveSettings(file, { theme: 'light' })

@@ -52,7 +52,7 @@ function claim(dir: string, base: string, extension: string, create: (path: stri
 // Os nomes vêm da interface: só um item direto da pasta passa.
 const plain = (name: string) => !/[\\/\0]/.test(name) && !name.startsWith('.')
 
-function subjectPath(root: string, subject: string): string {
+export function subjectPath(root: string, subject: string): string {
   if (!plain(subject) || ignored(subject)) throw new Error('Invalid subject')
   return join(root, subject)
 }
