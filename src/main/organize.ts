@@ -1,6 +1,7 @@
 // Organizar (spec, seção 8): prompt, schema, conferência da saída e o arquivo `_generated/Organized version.md`.
 // Funções puras; a chamada ao `claude` fica em organize-call.ts.
 import { createHash } from 'node:crypto'
+import { CONTENT_POLICY } from './content-policy'
 import { FLAG_HEADINGS, flagType, labelsFor, ORGANIZE_MODEL, WORD_LIMIT, type FlagType, type OrganizedDoc } from '../shared/organized'
 
 export { ORGANIZE_MODEL }
@@ -39,7 +40,7 @@ Ajustes (prevalecem sobre as regras acima):
 - "trechos_versao": cópias literais, caractere por caractere, dos pedaços do "markdown" das seções a que o Aviso se refere (cada um dentro de uma única linha, sem marcadores de lista); lista vazia se o ponto não aparece no documento.
 - Em "contradicao", os dois lados entram em "trechos" e em "trechos_versao": pelo menos um item para cada lado.
 
-Recusa: se o pedido inteiro for material sexualmente explícito ou instruções operacionais para produzir, comprar ou vender produtos ilícitos ou cometer crimes, não produza a Versão organizada: deixe "secoes" e "avisos" vazios e explique o motivo em "recusa". Se só um trecho for assim, omita esse trecho, produza o resto e explique o motivo em "recusa". O assunto em si é permitido (Direito Penal, farmacologia, história, educação sexual, segurança da informação). Sem recusa, "recusa" é texto vazio.`
+${CONTENT_POLICY}`
 
 /** Schema do formato A4 (spec, seção 8). */
 export const SCHEMA = {
