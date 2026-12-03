@@ -64,85 +64,93 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
         <span className="icon icon-settings" aria-hidden="true" />
         Settings
       </button>
-      <dialog ref={dialog} aria-labelledby="settings-title">
-        <h1 id="settings-title">Settings</h1>
-        <label>
-          Appearance
-          <select value={theme} onChange={(event) => choose(event.target.value)}>
-            {THEMES.map((value) => (
-              <option key={value} value={value}>
-                {LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <section className="dictation" aria-labelledby="dictation-title">
-          <h2 id="dictation-title">Dictation</h2>
-          <label>
-            Microphone
-            <select value={microphone} onChange={(event) => chooseMicrophone(event.target.value)}>
-              <option value="">Windows default</option>
-              {microphones.map((device) => (
-                <option key={device.id} value={device.id}>
-                  {device.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>Shortcut: Ctrl+D, with learn it in focus.</p>
-        </section>
-        <section className="folder" aria-labelledby="folder-title">
-          <h2 id="folder-title">Notes folder</h2>
-          <code>{folder}</code>
-          <p>Changing it doesn't move or copy any notes.</p>
-          <button onClick={() => void onChangeFolder().catch((reason) => setError(message(reason)))}>
-            Choose another folder
-          </button>
-          {error && <p role="alert">{error}</p>}
-        </section>
-        <section className="model" aria-labelledby="model-title-settings">
-          <h2 id="model-title-settings">Transcription model</h2>
-          <p>{model ? `${modelLabel(model)} (medium, about 514 MB)` : 'Checking…'}</p>
-          {model && model.status !== 'ready' && model.status !== 'downloading' && (
-            <button onClick={() => { dialog.current?.close(); onModel() }}>
-              {model.status === 'partial' ? 'Resume download' : 'Download'}
+      <dialog ref={dialog} className="settings" aria-labelledby="settings-title">
+        <header className="settings-head">
+          <h1 id="settings-title">Settings</h1>
+        </header>
+        <div className="settings-body">
+          <section className="appearance">
+            <label>
+              Appearance
+              <select value={theme} onChange={(event) => choose(event.target.value)}>
+                {THEMES.map((value) => (
+                  <option key={value} value={value}>
+                    {LABELS[value]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </section>
+          <section className="dictation" aria-labelledby="dictation-title">
+            <h2 id="dictation-title">Dictation</h2>
+            <label className="field">
+              Microphone
+              <select value={microphone} onChange={(event) => chooseMicrophone(event.target.value)}>
+                <option value="">Windows default</option>
+                {microphones.map((device) => (
+                  <option key={device.id} value={device.id}>
+                    {device.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>Shortcut: Ctrl+D, with learn it in focus.</p>
+          </section>
+          <section className="folder" aria-labelledby="folder-title">
+            <h2 id="folder-title">Notes folder</h2>
+            <code>{folder}</code>
+            <p>Changing it doesn't move or copy any notes.</p>
+            <button onClick={() => void onChangeFolder().catch((reason) => setError(message(reason)))}>
+              Choose another folder
             </button>
-          )}
-        </section>
-        <section className="claude-section" aria-labelledby="claude-title">
-          <h2 id="claude-title">Claude Code</h2>
-          <ClaudeStatus />
-        </section>
-        <section className="updates" aria-labelledby="updates-title">
-          <h2 id="updates-title">Updates</h2>
-          <label>
-            <input
-              type="checkbox"
-              checked={updates?.enabled ?? true}
-              disabled={updates === undefined}
-              onChange={(event) => {
-                const enabled = event.target.checked
-                setUpdates((current) => current && { ...current, enabled, notice: enabled ? current.notice : undefined })
-                void window.learnit.setUpdates(enabled).catch((reason) => setError(message(reason)))
-              }}
-            />
-            Check for new versions
-          </label>
-          <p>
-            Once a day, when learn it opens, it asks GitHub Releases for the list of published releases. The request
-            has no account or personal data. It only shows a link; nothing is downloaded or installed.
-          </p>
-        </section>
-        <section className="privacy" aria-labelledby="privacy-title">
-          <h2 id="privacy-title">Privacy</h2>
-          <p>
-            Your notes stay in the folder above. learn it has no account and no telemetry. Its only network request
-            is the check for new versions, above. Its diagnostic log stays on this computer and never contains note
-            text, titles or paths.
-          </p>
-        </section>
-        <section className="logs">
+            {error && <p role="alert">{error}</p>}
+          </section>
+          <section className="model" aria-labelledby="model-title-settings">
+            <h2 id="model-title-settings">Transcription model</h2>
+            <p>{model ? `${modelLabel(model)} (medium, about 514 MB)` : 'Checking…'}</p>
+            {model && model.status !== 'ready' && model.status !== 'downloading' && (
+              <button onClick={() => { dialog.current?.close(); onModel() }}>
+                {model.status === 'partial' ? 'Resume download' : 'Download'}
+              </button>
+            )}
+          </section>
+          <section className="claude-section" aria-labelledby="claude-title">
+            <h2 id="claude-title">Claude Code</h2>
+            <ClaudeStatus />
+          </section>
+          <section className="updates" aria-labelledby="updates-title">
+            <h2 id="updates-title">Updates</h2>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={updates?.enabled ?? true}
+                disabled={updates === undefined}
+                onChange={(event) => {
+                  const enabled = event.target.checked
+                  setUpdates((current) => current && { ...current, enabled, notice: enabled ? current.notice : undefined })
+                  void window.learnit.setUpdates(enabled).catch((reason) => setError(message(reason)))
+                }}
+              />
+              Check for new versions
+            </label>
+            <p>
+              Once a day, when learn it opens, it asks GitHub Releases for the list of published releases. The request
+              has no account or personal data. It only shows a link; nothing is downloaded or installed.
+            </p>
+          </section>
+          <section className="privacy" aria-labelledby="privacy-title">
+            <h2 id="privacy-title">Privacy</h2>
+            <p>
+              Your notes stay in the folder above. learn it has no account and no telemetry. Its only network request
+              is the check for new versions, above. Its diagnostic log stays on this computer and never contains note
+              text, titles or paths.
+            </p>
+          </section>
+        </div>
+        <footer className="settings-foot">
+          {logsError && <p role="alert">{logsError}</p>}
           <button
+            className="quiet"
             onClick={() => {
               setLogsError('')
               void window.learnit.openLogsFolder().catch((reason) => setLogsError(message(reason)))
@@ -150,11 +158,10 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
           >
             Open logs folder
           </button>
-          {logsError && <p role="alert">{logsError}</p>}
-        </section>
-        <form method="dialog">
-          <button>Close</button>
-        </form>
+          <form method="dialog">
+            <button>Close</button>
+          </form>
+        </footer>
       </dialog>
     </>
   )

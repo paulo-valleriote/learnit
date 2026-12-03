@@ -149,6 +149,9 @@ button.item[aria-current='true']::before {
 .first-use p { margin: 0; color: var(--fraco); }
 .first-use code { overflow-wrap: anywhere; user-select: text; }
 .first-use .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+/* O bloco do Claude Code fica centrado como a coluna do passo, com largura fixa para o terminal. */
+.first-use .claude { width: min(400px, 100%); align-items: center; text-align: center; }
+.first-use .claude-actions { justify-content: center; }
 
 .tools { display: flex; flex: none; }
 button.only-icon { display: grid; place-items: center; width: var(--controle); padding: 0; }
@@ -199,6 +202,12 @@ button.danger:hover { background: var(--perigo); filter: brightness(1.08); }
 .icon-rename { mask-image: url('@fluentui/svg-icons/icons/rename_16_regular.svg'); }
 .icon-delete { mask-image: url('@fluentui/svg-icons/icons/delete_16_regular.svg'); }
 .icon-move { mask-image: url('@fluentui/svg-icons/icons/folder_arrow_right_16_regular.svg'); }
+.icon-copy { mask-image: url('@fluentui/svg-icons/icons/copy_16_regular.svg'); }
+.icon-checkmark { mask-image: url('@fluentui/svg-icons/icons/checkmark_16_regular.svg'); }
+.icon-refresh { mask-image: url('@fluentui/svg-icons/icons/arrow_clockwise_16_regular.svg'); }
+.icon.spinning { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+button.with-icon { display: inline-flex; align-items: center; gap: 8px; }
 
 dialog {
   width: min(400px, calc(100vw - 32px));
@@ -214,29 +223,55 @@ dialog form { display: flex; justify-content: flex-end; gap: 8px; }
 dialog h1 { overflow-wrap: anywhere; text-wrap: balance; }
 dialog p { margin: 12px 0 16px; }
 dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
-.folder { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 24px; }
-.folder h2 { padding: 0 0 4px; color: inherit; }
-.folder code { overflow-wrap: anywhere; user-select: text; }
-.folder p { margin: 4px 0 8px; color: var(--fraco); }
-.folder [role='alert'] { margin: 8px 0 0; color: var(--perigo); }
-.claude-section { margin-bottom: 24px; }
-.claude-section h2 { padding: 0 0 4px; color: inherit; }
-.claude { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+/* Configurações: cabeçalho e rodapé fixos, o corpo rola. Seções com o mesmo ritmo, separadas por linhas. */
+dialog.settings { width: min(520px, calc(100vw - 32px)); padding: 0; overflow: hidden; }
+dialog.settings[open] { display: flex; flex-direction: column; max-height: min(720px, calc(100dvh - 48px)); }
+.settings-head { flex: none; padding: 24px 24px 16px; }
+.settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 24px; }
+/* O diálogo foca o primeiro elemento focável, que é este corpo; o contorno azul nas bordas não diz nada. */
+.settings-body:focus { outline: none; }
+.settings-body section { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 0; border-top: 1px solid var(--linha); }
+.settings-body h2 { margin: 0; padding: 0; color: var(--tinta); font-size: 14px; font-weight: 600; }
+.settings-body p { margin: 0; color: var(--fraco); }
+.settings-body label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
+.settings-body [role='alert'] { margin: 0; color: var(--perigo); }
+.settings-body section.appearance label { width: 100%; font-weight: 600; }
+.settings-body .appearance select { min-width: 160px; font-weight: 400; }
+.settings-body .field { flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 8px; width: 100%; }
+.settings-body .field select { width: 100%; }
+.settings-body label.check { justify-content: flex-start; }
+.settings-body input[type='checkbox'] { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--acao); }
+.settings-body .folder code { display: block; max-width: 100%; padding: 6px 10px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--coluna); color: var(--tinta); font-size: 13px; overflow-wrap: anywhere; user-select: text; }
+.settings-body .claude-section .claude { width: 100%; }
+.settings-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--linha); }
+.settings-foot [role='alert'] { flex: 1 0 100%; margin: 0 0 4px; }
+
+/* Estado do Claude Code. O terminal é escuro nos dois temas, com as cores escuras da spec (base e tinta). */
+.claude { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; }
 .claude p { margin: 0; color: var(--fraco); }
 .claude.compact { margin-top: auto; padding: 8px 0; }
 .claude.compact + .settings-button { margin-top: 0; }
-.claude-command { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
-.claude-command code { display: block; max-width: 100%; overflow-wrap: anywhere; user-select: text; }
+.claude-command {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid #2a3247; border-radius: var(--raio);
+  background: #0e121e; color: #e4e8f0; text-align: left;
+}
+.claude-command .prompt { flex: none; color: #7c869f; user-select: none; }
+.claude-command code { flex: 1; min-width: 0; padding: 4px 0; font-size: 13px; overflow-wrap: anywhere; user-select: text; }
+.claude-command button.copy {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 4px; background: none; color: #a9b1c5;
+}
+.claude-command button.copy:hover { background: rgb(255 255 255 / 10%); color: #e4e8f0; }
+.claude-command button.copy:focus-visible { outline-color: #a2bcff; }
+/* Na coluna estreita do rodapé, o comando cabe numa linha: sem o prompt e com a fonte um passo menor. */
+.claude.compact .claude-command { gap: 6px; padding-left: 10px; }
+.claude.compact .claude-command .prompt { display: none; }
+.claude.compact .claude-command code { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.claude-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .claude button { white-space: nowrap; }
 .claude [role='alert'] { color: var(--perigo); overflow-wrap: anywhere; user-select: text; }
-.privacy { margin-bottom: 24px; }
-.privacy h2 { padding: 0 0 4px; color: inherit; }
-.privacy p { margin: 4px 0 0; color: var(--fraco); }
-.logs { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 24px; }
-.logs [role='alert'] { margin: 8px 0 0; color: var(--perigo); }
-.model { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 24px; }
-.model h2 { padding: 0 0 4px; color: inherit; }
-.model p { margin: 4px 0 8px; color: var(--fraco); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

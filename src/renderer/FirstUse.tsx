@@ -21,16 +21,19 @@ export function FirstUse({ suggested, onDone }: { suggested: string; onDone: (fo
           Organize and Slides use Claude Code, installed on this computer and signed in with your Claude account.
           Optional: you can set it up later in Settings.
         </p>
-        <ClaudeStatus />
-        <div className="actions">
-          {claude.state?.status === 'ready' ? (
-            <button className="primary" onClick={() => onDone(saved)}>
-              Continue
-            </button>
-          ) : (
-            <button onClick={() => onDone(saved)}>Skip for now</button>
-          )}
-        </div>
+        <ClaudeStatus
+          actions={
+            claude.state?.status === 'ready' ? (
+              <button className="primary" onClick={() => onDone(saved)}>
+                Continue
+              </button>
+            ) : (
+              <button className="quiet" onClick={() => onDone(saved)}>
+                Skip for now
+              </button>
+            )
+          }
+        />
       </main>
     )
   }
