@@ -13,6 +13,7 @@ export function Settings({ folder, onChangeFolder }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [theme, setTheme] = useState<Theme>('system')
   const [error, setError] = useState('')
+  const [logsError, setLogsError] = useState('')
 
   useEffect(() => {
     void window.learnit.getTheme().then(setTheme)
@@ -56,6 +57,24 @@ export function Settings({ folder, onChangeFolder }: Props) {
             Choose another folder
           </button>
           {error && <p role="alert">{error}</p>}
+        </section>
+        <section className="privacy" aria-labelledby="privacy-title">
+          <h2 id="privacy-title">Privacy</h2>
+          <p>
+            Your notes stay in the folder above. learn it has no account and sends nothing anywhere. Its diagnostic
+            log stays on this computer and never contains note text, titles or paths.
+          </p>
+        </section>
+        <section className="logs">
+          <button
+            onClick={() => {
+              setLogsError('')
+              void window.learnit.openLogsFolder().catch((reason) => setLogsError(message(reason)))
+            }}
+          >
+            Open logs folder
+          </button>
+          {logsError && <p role="alert">{logsError}</p>}
         </section>
         <form method="dialog">
           <button>Close</button>

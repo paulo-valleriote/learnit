@@ -279,6 +279,78 @@ test('pasta raiz indisponível: tela com o caminho, sem recriar, e "Try again" v
   await expect(page.getByRole('navigation', { name: 'Subjects' })).toBeVisible()
 })
 
+// Spec, seção 4: colunas e gavetas nos pontos de quebra; a janela volta ao tamanho padrão no fim.
+const setWidth = async (width: number) => {
+  await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 800), width)
+  await page.waitForFunction((w) => window.innerWidth === w, width)
+}
+
+test('larguras: colunas e gavetas, fechadas com Esc e clique fora', async () => {
+  const subjects = page.getByRole('navigation', { name: 'Subjects' })
+  const notes = page.getByRole('region', { name: 'Notes' })
+  const drawers = page.getByRole('toolbar', { name: 'Drawers' })
+  const drawerButton = (name: string) => drawers.getByRole('button', { name, exact: true })
+
+  await setWidth(1000)
+  await expect(subjects).toBeVisible()
+  await expect(notes).toBeVisible()
+  await expect(drawers).toHaveCount(0)
+  // As colunas vão até o fim da janela.
+  const bottom = await page.locator('.columns').evaluate((el) => el.getBoundingClientRect().bottom - window.innerHeight)
+  expect(Math.abs(bottom)).toBeLessThan(1)
+
+  await setWidth(800)
+  await expect(subjects).toBeHidden()
+  await expect(notes).toBeVisible()
+  await drawerButton('Subjects').click()
+  await expect(subjects).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(subjects).toBeHidden()
+  await drawerButton('Subjects').click()
+  await expect(subjects).toBeVisible()
+  // Clique direto na tela: fora da gaveta, sem esperar que a folha seja clicável.
+  await page.mouse.click(600, 400)
+  await expect(subjects).toBeHidden()
+
+  await setWidth(680)
+  await expect(notes).toBeHidden()
+  await drawerButton('Notes').click()
+  await expect(notes).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(notes).toBeHidden()
+
+  await setWidth(1280)
+  await expect(subjects).toBeVisible()
+  await expect(notes).toBeVisible()
+})
+
+test('Configurações: aviso de privacidade e "Open logs folder" abre a pasta do log', async () => {
+  await setWidth(1280)
+  const logs = await app.evaluate(({ app }) => app.getPath('logs'))
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = []
+    ;(globalThis as { opened?: string[] }).opened = opened
+    shell.openPath = async (path) => {
+      opened.push(path)
+      return ''
+    }
+  })
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('combobox', { name: 'Appearance' })).toBeVisible()
+  await expect(dialog).toContainText('sends nothing anywhere')
+  await dialog.getByRole('button', { name: 'Open logs folder' }).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual([logs])
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  // O log tem os eventos da seção 11 e nunca o caminho da pasta das Notas.
+  const content = await readFile(join(logs, 'learnit.log'), 'utf8')
+  expect(content).toContain('"event":"app-start"')
+  expect(content).not.toContain(notesFolder)
+})
+
 test('uma segunda instância encerra sem abrir outra janela', async () => {
   const second = spawn(executablePath, args, { stdio: 'ignore' })
   try {

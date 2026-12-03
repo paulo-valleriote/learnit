@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react'
 import type { NoteInfo } from '../shared/api'
 import { ConfirmDelete } from './ConfirmDelete'
+import { drawersFor } from './layout'
 import { message } from './message'
 import { NO_EDITOR, NoteEditor } from './NoteEditor'
 import { Settings } from './Settings'
@@ -12,6 +13,22 @@ interface Open {
   note: NoteInfo
   body: string
   fresh: boolean
+}
+
+// Gaveta é um popover: fecha com Esc e com clique fora, sem código próprio.
+const hideDrawer = (id: string) => {
+  const drawer = document.getElementById(id)
+  if (drawer?.matches(':popover-open')) drawer.hidePopover()
+}
+
+function useDrawers() {
+  const [width, setWidth] = useState(window.innerWidth)
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return drawersFor(width)
 }
 
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
@@ -43,6 +60,7 @@ export function Library({
   const [deleting, setDeleting] = useState<'note' | 'subject'>()
   const editor = useRef(NO_EDITOR)
   const opening = useRef(0)
+  const drawers = useDrawers()
 
   const attempt = (action: () => Promise<void>) => {
     setError('')
@@ -80,6 +98,8 @@ export function Library({
 
   const leaving = (action: (ticket: number) => Promise<void>) => {
     if (!leave()) return
+    hideDrawer('subjects-drawer')
+    hideDrawer('notes-drawer')
     setRenaming(false)
     const ticket = ++opening.current
     attempt(() => action(ticket))
@@ -248,7 +268,12 @@ export function Library({
 
   return (
     <div className="columns">
-      <nav className="subjects" aria-label="Subjects">
+      <nav
+        id="subjects-drawer"
+        className={drawers.subjects ? 'subjects drawer' : 'subjects'}
+        popover={drawers.subjects ? 'auto' : undefined}
+        aria-label="Subjects"
+      >
         <div className="heading">
           <h2>Subjects</h2>
           <button className="quiet" onClick={() => setAdding(true)}>
@@ -276,7 +301,13 @@ export function Library({
         </ul>
         <Settings folder={folder} onChangeFolder={changeFolder} />
       </nav>
-      <section className="notes" aria-label="Notes">
+      <section
+        id="notes-drawer"
+        className={drawers.notes ? 'notes drawer' : 'notes'}
+        popover={drawers.notes ? 'auto' : undefined}
+        onToggle={(event) => event.newState === 'closed' && setRenaming(false)}
+        aria-label="Notes"
+      >
         <div className="heading">
           {renaming ? (
             <input
@@ -336,6 +367,20 @@ export function Library({
         </ul>
       </section>
       <main className="sheet">
+        {(drawers.subjects || drawers.notes) && (
+          <div className="drawer-tools" role="toolbar" aria-label="Drawers">
+            {drawers.subjects && (
+              <button className="quiet" popoverTarget="subjects-drawer">
+                Subjects
+              </button>
+            )}
+            {drawers.notes && (
+              <button className="quiet" popoverTarget="notes-drawer">
+                Notes
+              </button>
+            )}
+          </div>
+        )}
         {error && <p role="alert">{error}</p>}
         {open && subject && (
           <div className="note-tools" role="toolbar" aria-label="Note actions">
