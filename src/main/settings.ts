@@ -8,6 +8,8 @@ export interface Settings {
   /** Pasta raiz das Notas; ausente até o primeiro uso. */
   folder?: string
   window?: SavedWindow
+  /** Id do microfone escolhido nas Configurações; ausente = padrão do Windows. */
+  microphone?: string
 }
 
 const DEFAULTS: Settings = { theme: 'system' }
@@ -26,6 +28,7 @@ function parse(content: string): Settings | null {
     if (!value || !isTheme(value.theme)) return null
     if (value.folder !== undefined && typeof value.folder !== 'string') return null
     if (value.window !== undefined && !isSavedWindow(value.window)) return null
+    if (value.microphone !== undefined && typeof value.microphone !== 'string') return null
     return value as Settings
   } catch {
     return null

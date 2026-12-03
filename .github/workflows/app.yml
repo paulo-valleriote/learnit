@@ -35,8 +35,9 @@ jobs:
       - name: Gerar o instalador
         run: npm run package
 
+      # Build de teste, com o motor falso do Ditado; o instalador acabou de ser gerado com o build normal.
       - name: Playwright
-        run: npx playwright test
+        run: npm run build:e2e && npx playwright test
 
       - name: Instalar em silêncio e abrir o app instalado
         shell: pwsh

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { NoteInfo } from '../shared/api'
+import { insertSegment, type Range } from '../shared/insert'
 import { externalChange, isGoneError } from './external'
 import { message } from './message'
 
@@ -17,6 +18,12 @@ export interface EditorHandle {
   text: () => string
   /** Confere o arquivo depois de uma mudança por fora. */
   sync: () => Promise<void>
+  /** Põe um trecho ditado: em `range` (só o primeiro trecho traz a seleção) ou no cursor. */
+  insert: (piece: string, paragraph: boolean, range?: Range) => void
+  /** Desfaz o último trecho ditado, se o texto ainda é o que ele deixou. */
+  undoDictation: () => boolean
+  /** Seleção atual do campo de texto. */
+  selection: () => Range
 }
 
 export const NO_EDITOR: EditorHandle = {
@@ -25,6 +32,9 @@ export const NO_EDITOR: EditorHandle = {
   pending: () => false,
   text: () => '',
   sync: async () => {},
+  insert: () => {},
+  undoDictation: () => false,
+  selection: () => ({ start: 0, end: 0 }),
 }
 
 interface Props {
@@ -53,6 +63,11 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
   const queue = useRef<Promise<void>>(Promise.resolve())
   const timer = useRef<number>(undefined)
   const disposable = useRef(fresh && !body.trim())
+  const area = useRef<HTMLTextAreaElement>(null)
+  // Cursor a aplicar depois da renderização do trecho ditado.
+  const caret = useRef<number>(undefined)
+  // Trechos ditados nesta Nota, do mais antigo ao mais novo: `before` é o texto antes do trecho.
+  const dictated = useRef<{ before: string; after: string; start: number }[]>([])
 
   const save = (): boolean => {
     window.clearTimeout(timer.current)
@@ -140,6 +155,33 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
     return queue.current
   }
 
+  const apply = (value: string, at: number) => {
+    latest.current = value
+    setText(value)
+    if (value.trim()) disposable.current = false
+    setNotice('')
+    caret.current = at
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(save, SAVE_AFTER)
+  }
+
+  const insert = (piece: string, paragraph: boolean, range?: Range) => {
+    const current = latest.current
+    const at = range ?? { start: area.current?.selectionStart ?? current.length, end: area.current?.selectionEnd ?? current.length }
+    const done = insertSegment(current, at, piece, paragraph)
+    if (!done) return
+    dictated.current.push({ before: current, after: done.value, start: at.start })
+    apply(done.value, done.caret)
+  }
+
+  const undoDictation = () => {
+    const last = dictated.current.at(-1)
+    if (!last || latest.current !== last.after) return false
+    dictated.current.pop()
+    apply(last.before, last.start)
+    return true
+  }
+
   // Em efeito, não na renderização: a limpeza do editor anterior roda antes deste.
   useLayoutEffect(() => {
     handle.current = {
@@ -148,6 +190,13 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
       pending: () => latest.current !== saved.current,
       text: () => latest.current,
       sync,
+      insert,
+      undoDictation,
+      selection: () => ({ start: area.current?.selectionStart ?? 0, end: area.current?.selectionEnd ?? 0 }),
+    }
+    if (caret.current !== undefined && area.current) {
+      area.current.setSelectionRange(caret.current, caret.current)
+      caret.current = undefined
     }
     return () => {
       handle.current = NO_EDITOR
@@ -192,11 +241,17 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
       )}
       {notice && <p role="status">{notice}</p>}
       <textarea
+        ref={area}
         aria-label="Note text"
         value={text}
         autoFocus={fresh}
         onChange={(event) => type(event.target.value)}
         onBlur={() => save()}
+        onKeyDown={(event) => {
+          // Ctrl+Z desfaz um trecho ditado; sem trecho desfazível, o desfazer do campo segue.
+          if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && undoDictation())
+            event.preventDefault()
+        }}
       />
     </article>
   )

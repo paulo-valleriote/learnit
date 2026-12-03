@@ -29,6 +29,9 @@ export interface ModelState {
   error?: string
 }
 
+/** Motivo de o Ditado parar sem a pessoa pedir: o Windows suspendeu ou bloqueou. */
+export type DictationInterrupt = 'suspend' | 'lock'
+
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
 /** O que a interface pode pedir ao processo principal. */
@@ -65,6 +68,14 @@ export interface Api {
   /** Para o download e guarda o que já baixou, para retomar depois. */
   cancelModel(): Promise<void>
   onModelChange(listener: (state: ModelState) => void): () => void
+  /** Id do microfone escolhido; ausente = padrão do Windows. */
+  getMicrophone(): Promise<string | undefined>
+  setMicrophone(id: string | undefined): Promise<void>
+  /** Sobe o motor de transcrição (se preciso) e espera o aquecimento. Exige o modelo baixado. */
+  ensureEngine(): Promise<void>
+  /** WAV de um trecho, em memória; devolve o texto. */
+  transcribe(wav: Uint8Array): Promise<string>
+  onDictationInterrupt(listener: (reason: DictationInterrupt) => void): () => void
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>
   renameNote(subject: string, file: string, title: string): Result<string>

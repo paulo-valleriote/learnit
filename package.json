@@ -10,12 +10,14 @@
   },
   "scripts": {
     "build": "npm run build:main && npm run build:preload && npm run build:renderer",
-    "build:main": "esbuild src/main/index.ts --bundle --platform=node --format=cjs --external:electron --outfile=out/main/index.js",
+    "build:main": "esbuild src/main/index.ts --bundle --platform=node --format=cjs --external:electron --define:__E2E__=false --outfile=out/main/index.js",
+    "build:main:e2e": "esbuild src/main/index.ts --bundle --platform=node --format=cjs --external:electron --define:__E2E__=true --outfile=out/main/index.js",
+    "build:e2e": "npm run build:main:e2e && npm run build:preload && npm run build:renderer",
     "build:preload": "esbuild src/preload/index.ts --bundle --platform=node --format=cjs --external:electron --outfile=out/preload/index.js",
     "build:renderer": "vite build",
     "start": "electron .",
     "test": "vitest run",
-    "e2e": "npm run build && playwright test",
+    "e2e": "npm run build:e2e && playwright test",
     "typecheck": "tsc --noEmit",
     "package": "npm run build && electron-builder --win --publish never",
     "win": "bash scripts/win.sh"

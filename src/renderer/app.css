@@ -158,6 +158,7 @@ button.only-icon { display: grid; place-items: center; width: var(--controle); p
 .bottom-bar { flex: none; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-top: 1px solid var(--linha); background: var(--coluna); }
 .bottom-bar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bottom-bar progress { width: 160px; flex: none; accent-color: var(--acao-texto); }
+.bottom-bar > span + button { flex: none; }
 
 .note-tools { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px 16px 0; }
 .note-tools > button { display: flex; align-items: center; gap: 8px; }
