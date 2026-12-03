@@ -4,6 +4,7 @@ import type { ModelState } from '../shared/api'
 import { message } from './message'
 import { listMicrophones } from './dictation/capture'
 import { percent, useModel } from './useModel'
+import { ClaudeStatus } from './ClaudeStatus'
 
 const LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
@@ -105,6 +106,10 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
               {model.status === 'partial' ? 'Resume download' : 'Download'}
             </button>
           )}
+        </section>
+        <section className="claude-section" aria-labelledby="claude-title">
+          <h2 id="claude-title">Claude Code</h2>
+          <ClaudeStatus />
         </section>
         <section className="privacy" aria-labelledby="privacy-title">
           <h2 id="privacy-title">Privacy</h2>

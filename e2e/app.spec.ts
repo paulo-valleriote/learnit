@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { hermeticEnv } from './hermetico'
 
 // Com LEARNIT_EXE o mesmo teste roda contra o app instalado; sem ele, contra o build local.
 const installed = process.env.LEARNIT_EXE
@@ -20,7 +21,7 @@ test.beforeAll(async () => {
   userData = await mkdtemp(join(tmpdir(), 'learnit-e2e-'))
   notesFolder = await mkdtemp(join(tmpdir(), 'learnit-e2e-notes-'))
   args = [...(installed ? [] : [resolve('.')]), `--user-data-dir=${userData}`]
-  app = await electron.launch({ executablePath, args })
+  app = await electron.launch({ executablePath, args, env: hermeticEnv() })
   page = await app.firstWindow()
 })
 
@@ -47,6 +48,8 @@ test('primeiro uso, criar Assunto, escrever e reabrir a Nota', async () => {
   await page.getByRole('button', { name: 'Choose another folder' }).click()
   await expect(page.locator('code')).toHaveText(notesFolder)
   await page.getByRole('button', { name: 'Continue' }).click()
+  // Segundo passo do primeiro uso: IA com Claude Code, opcional.
+  await page.getByRole('button', { name: 'Skip for now' }).click()
 
   await page.getByRole('button', { name: '+ Subject' }).click()
   await page.getByRole('textbox', { name: 'Subject name' }).fill('Saga')
@@ -67,7 +70,7 @@ test('primeiro uso, criar Assunto, escrever e reabrir a Nota', async () => {
     /^---\ncreated: .+\n---\n\nCompensa em vez de travar\.$/,
   )
 
-  app = await electron.launch({ executablePath, args })
+  app = await electron.launch({ executablePath, args, env: hermeticEnv() })
   page = await app.firstWindow()
   await page.getByRole('button', { name: 'Saga' }).click()
   await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Padrão- saga-')
@@ -264,7 +267,7 @@ test('pasta raiz indisponível: tela com o caminho, sem recriar, e "Try again" v
   const settingsFile = join(userData, 'settings.json')
   await app.close()
   await writeFile(settingsFile, JSON.stringify({ ...JSON.parse(await readFile(settingsFile, 'utf8')), folder: gone }))
-  app = await electron.launch({ executablePath, args })
+  app = await electron.launch({ executablePath, args, env: hermeticEnv() })
   page = await app.firstWindow()
 
   const heading = page.getByRole('heading', { name: "Your notes folder isn't available" })

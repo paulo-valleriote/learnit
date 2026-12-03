@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { MODEL } from '../src/main/model'
 import { wavFromSamples } from '../src/shared/wav'
+import { hermeticEnv } from './hermetico'
 
 // Motor e microfone falsos: só o build de teste (`npm run build:e2e`) tem o motor falso. O instalado não roda este teste.
 test.skip(!!process.env.LEARNIT_EXE, 'o motor falso só existe no build de teste')
@@ -47,6 +48,7 @@ test.beforeAll(async () => {
       '--use-fake-device-for-media-stream',
       `--use-file-for-fake-audio-capture=${audio}`,
     ],
+    env: hermeticEnv(),
   })
   page = await app.firstWindow()
 })

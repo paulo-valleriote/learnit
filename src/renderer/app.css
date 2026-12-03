@@ -219,6 +219,16 @@ dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
 .folder code { overflow-wrap: anywhere; user-select: text; }
 .folder p { margin: 4px 0 8px; color: var(--fraco); }
 .folder [role='alert'] { margin: 8px 0 0; color: var(--perigo); }
+.claude-section { margin-bottom: 24px; }
+.claude-section h2 { padding: 0 0 4px; color: inherit; }
+.claude { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.claude p { margin: 0; color: var(--fraco); }
+.claude.compact { margin-top: auto; padding: 8px 0; }
+.claude.compact + .settings-button { margin-top: 0; }
+.claude-command { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
+.claude-command code { display: block; max-width: 100%; overflow-wrap: anywhere; user-select: text; }
+.claude button { white-space: nowrap; }
+.claude [role='alert'] { color: var(--perigo); overflow-wrap: anywhere; user-select: text; }
 .privacy { margin-bottom: 24px; }
 .privacy h2 { padding: 0 0 4px; color: inherit; }
 .privacy p { margin: 4px 0 0; color: var(--fraco); }

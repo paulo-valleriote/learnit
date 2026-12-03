@@ -58,6 +58,7 @@ import { loadSettings, saveSettings, type Settings } from './settings'
 import { claimSingleInstance } from './single-instance'
 import { createLog, errorCode } from './log'
 import { initialWindow } from './window-bounds'
+import { createClaudeChecker } from './claude'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -325,6 +326,16 @@ function start(): void {
     // O modelo pode ter sumido depois do primeiro Ditado; sem ele, o motor não sobe.
     if ((await models.get()).status !== 'ready') throw new Error('Model not ready')
     return engine.transcribe(wav)
+  })
+  // Claude Code: a busca roda na primeira leitura, não no início; a escrita não depende dela.
+  const claude = createClaudeChecker({
+    env: process.env,
+    log: (event, fields) => log.write(event, fields),
+    emit: (state) => mainWindow?.webContents.send('claude:changed', state),
+  })
+  handle('claude:get', () => claude.get())
+  handle('claude:check', async () => {
+    await claude.check()
   })
   handle('mic:get', () => settings.microphone)
   handle('mic:set', (id) => {

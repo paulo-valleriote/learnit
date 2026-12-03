@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Api, DictationInterrupt, ModelState } from '../shared/api'
+import type { Api, ClaudeState, DictationInterrupt, ModelState } from '../shared/api'
 
 const api: Api = {
   getTheme: () => ipcRenderer.invoke('theme:get'),
@@ -48,6 +48,13 @@ const api: Api = {
   setMicrophone: (id) => ipcRenderer.invoke('mic:set', id),
   ensureEngine: () => ipcRenderer.invoke('engine:ensure'),
   transcribe: (wav) => ipcRenderer.invoke('engine:transcribe', wav),
+  getClaude: () => ipcRenderer.invoke('claude:get'),
+  checkClaude: () => ipcRenderer.invoke('claude:check'),
+  onClaudeChange: (listener) => {
+    const on = (_: unknown, state: ClaudeState) => listener(state)
+    ipcRenderer.on('claude:changed', on)
+    return () => void ipcRenderer.off('claude:changed', on)
+  },
   onDictationInterrupt: (listener) => {
     const on = (_: unknown, reason: DictationInterrupt) => listener(reason)
     ipcRenderer.on('dictation:interrupt', on)
