@@ -37,7 +37,7 @@ export function App() {
         (state.folder ? (
           <>
             {/* Fica montada enquanto a pasta falta: o texto em edição não se perde. */}
-            <div hidden={state.missing}>
+            <div className="library" hidden={state.missing}>
               <Library
                 key={state.folder}
                 folder={state.folder}

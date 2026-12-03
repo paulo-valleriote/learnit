@@ -47,6 +47,8 @@ button:disabled { opacity: 0.5; background: var(--elevado); }
   app-region: drag;
 }
 
+/* O envoltório some do layout; escondido, `hidden` continua valendo. */
+.library:not([hidden]) { display: contents; }
 .columns { display: flex; flex: 1; min-height: 0; }
 
 .subjects { flex: none; width: 200px; padding: 4px 8px 8px; }

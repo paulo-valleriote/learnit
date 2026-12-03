@@ -295,6 +295,9 @@ test('larguras: colunas e gavetas, fechadas com Esc e clique fora', async () => 
   await expect(subjects).toBeVisible()
   await expect(notes).toBeVisible()
   await expect(drawers).toHaveCount(0)
+  // As colunas vão até o fim da janela.
+  const bottom = await page.locator('.columns').evaluate((el) => el.getBoundingClientRect().bottom - window.innerHeight)
+  expect(Math.abs(bottom)).toBeLessThan(1)
 
   await setWidth(800)
   await expect(subjects).toBeHidden()
