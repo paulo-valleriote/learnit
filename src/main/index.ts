@@ -59,6 +59,11 @@ import { claimSingleInstance } from './single-instance'
 import { createLog, errorCode } from './log'
 import { initialWindow } from './window-bounds'
 import { createClaudeChecker } from './claude'
+import { claudeProgram } from './claude-command'
+import { checkOrganized, hashNote, ORGANIZE_MODEL, organizeInput, parseOrganized, renderOrganized } from './organize'
+import { runOrganize } from './organize-call'
+import { readOrganized, writeOrganized } from './organized-file'
+import type { OrganizeOutcome, OrganizeState } from '../shared/api'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -328,14 +333,58 @@ function start(): void {
     return engine.transcribe(wav)
   })
   // Claude Code: a busca roda na primeira leitura, não no início; a escrita não depende dela.
+  const program = claudeProgram(appRoot)
   const claude = createClaudeChecker({
     env: process.env,
+    program,
     log: (event, fields) => log.write(event, fields),
     emit: (state) => mainWindow?.webContents.send('claude:changed', state),
   })
   handle('claude:get', () => claude.get())
   handle('claude:check', async () => {
     await claude.check()
+  })
+  // Organizar (spec, seção 8): uma geração por vez; o arquivo só é trocado quando a nova está pronta.
+  let organizing = false
+  handle('organize:get', (subject): OrganizeState => ({
+    notes: listNotes(root(), text(subject)).length,
+    billedByKey: Boolean(process.env.ANTHROPIC_API_KEY),
+    consented: settings.organizeConsent === true,
+    doc: readOrganized(root(), text(subject)),
+  }))
+  handle('organize:consent', () => {
+    settings.organizeConsent = true
+    save()
+  })
+  handle('organize:run', async (subject): Promise<OrganizeOutcome> => {
+    const name = text(subject)
+    if (organizing) throw new Error('Already organizing')
+    if (settings.organizeConsent !== true) throw new Error('Confirm the privacy notice first.')
+    if ((await claude.get()).status !== 'ready') throw new Error('Claude Code is not ready.')
+    // Da mais antiga para a mais nova; Nota ilegível bloqueia, porque não pode ficar de fora em silêncio.
+    const infos = listNotes(root(), name).reverse()
+    if (infos.length === 0) throw new Error('This subject has no notes yet.')
+    const blocked = infos.find((note) => note.unreadable)
+    if (blocked) throw new Error(`Not organized: "${blocked.title}" cannot be read (${blocked.unreadable}).`)
+
+    organizing = true
+    try {
+      const notes = infos.map((note, index) => ({ n: index + 1, title: note.title, created: note.created, body: readNote(root(), name, note.file) }))
+      const sources = notes.map((note, index) => ({ n: index + 1, file: infos[index]!.file, hash: hashNote(note.body) }))
+      const call = await runOrganize({ program, env: process.env, input: organizeInput(name, notes) })
+      const checked = checkOrganized(call.value, notes.length)
+      if (!checked.ok) throw new Error(`Claude Code returned an invalid result (${checked.reason}).`)
+      const content = renderOrganized({
+        generated: new Date().toISOString(),
+        model: ORGANIZE_MODEL,
+        sources,
+        result: checked.value,
+      })
+      writeOrganized(root(), name, content)
+      return { doc: parseOrganized(content), seconds: call.seconds, ...call.usage }
+    } finally {
+      organizing = false
+    }
   })
   handle('mic:get', () => settings.microphone)
   handle('mic:set', (id) => {

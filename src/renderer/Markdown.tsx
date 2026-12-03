@@ -7,13 +7,17 @@ interface Props {
   text: string
   /** Abre o link `http(s)` no navegador, pelo processo principal. */
   onOpen: (url: string) => void
+  /** Aviso aceso (Versão organizada): o trecho que ele marca ganha a cor de destaque. */
+  active?: number
 }
 
 // Notas de rodapé do remark-gfm: referência e volta, sempre com esse prefixo de `id`.
 const IN_PAGE = '#user-content-'
+// Trecho marcado de um Aviso (`#flag-n-tipo`) e fonte que abre a Nota (`#source-n`), da Versão organizada.
+const INTERNAL = /^#(flag|source)-(\d+)(?:-([a-z_]+))?$/
 
 // Markdown não confiável: vira elementos React, sem HTML. HTML cru já sai como texto; imagem sai como texto alternativo.
-export function MarkdownView({ text, onOpen }: Props) {
+export function MarkdownView({ text, onOpen, active }: Props) {
   if (isTooLarge(text)) return <p role="alert">This note is larger than 1 MB.</p>
   if (isTooComplex(text)) return <p role="alert">This note is too complex to show.</p>
 
@@ -22,6 +26,17 @@ export function MarkdownView({ text, onOpen }: Props) {
       remarkPlugins={[remarkGfm]}
       components={{
         a: ({ href, children }) => {
+          const internal = INTERNAL.exec(href ?? '')
+          // A ação é da tela que mostra o documento (ver Organized.tsx): aqui só se marca e não se navega.
+          if (internal) {
+            const [, kind, number, tipo] = internal
+            const classes = [kind, tipo, Number(number) === active ? 'on' : ''].filter(Boolean).join(' ')
+            return (
+              <a href={href} className={classes} onClick={(event) => event.preventDefault()}>
+                {children}
+              </a>
+            )
+          }
           if (href?.startsWith(IN_PAGE)) {
             return (
               <a

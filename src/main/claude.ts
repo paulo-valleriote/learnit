@@ -49,7 +49,20 @@ export function run(file: string, args: string[], env: NodeJS.ProcessEnv = proce
   })
 }
 
-export type ClaudeRunner = (file: string, args: string[]) => Promise<string>
+export type ClaudeRunner = (file: string, args: string[], env: NodeJS.ProcessEnv) => Promise<string>
+
+/**
+ * Como achar e chamar o `claude`. No instalador é o `claude.exe` real; no build de teste, o falso (claude-command.ts).
+ */
+export interface ClaudeProgram {
+  locate(env: NodeJS.ProcessEnv, exists?: (path: string) => boolean): string | undefined
+  command(file: string, args: string[], env: NodeJS.ProcessEnv): { file: string; args: string[]; env: NodeJS.ProcessEnv }
+}
+
+export const REAL_PROGRAM: ClaudeProgram = {
+  locate: (env, exists) => findClaude(env, exists),
+  command: (file, args, env) => ({ file, args, env }),
+}
 
 /** `claude --version` diz "2.1.335 (Claude Code)". */
 export function parseVersion(text: string): string | undefined {
@@ -77,18 +90,24 @@ export async function detectClaude({
   env,
   run: runClaude,
   exists,
+  program = REAL_PROGRAM,
 }: {
   env: NodeJS.ProcessEnv
   run: ClaudeRunner
   exists?: (path: string) => boolean
+  program?: ClaudeProgram
 }): Promise<ClaudeState> {
   const minimum = CLAUDE_MIN_VERSION
-  const file = findClaude(env, exists)
+  const file = program.locate(env, exists)
   if (!file) return { status: 'missing', minimum, command: INSTALL_COMMAND }
+  const call = (args: string[]) => {
+    const cmd = program.command(file, args, env)
+    return runClaude(cmd.file, cmd.args, cmd.env)
+  }
 
   let version: string | undefined
   try {
-    version = parseVersion(await runClaude(file, ['--version']))
+    version = parseVersion(await call(['--version']))
   } catch {
     version = undefined
   }
@@ -97,7 +116,7 @@ export async function detectClaude({
 
   let loggedIn: boolean | undefined
   try {
-    loggedIn = parseLoggedIn(await runClaude(file, ['auth', 'status']))
+    loggedIn = parseLoggedIn(await call(['auth', 'status']))
   } catch {
     loggedIn = undefined
   }
@@ -113,11 +132,13 @@ export async function detectClaude({
 export function createClaudeChecker({
   env,
   run: runClaude = run,
+  program,
   log = () => {},
   emit = () => {},
 }: {
   env: NodeJS.ProcessEnv
   run?: ClaudeRunner
+  program?: ClaudeProgram
   log?: (event: string, fields: Record<string, unknown>) => void
   /** Avisa todas as telas quando o estado muda. */
   emit?: (state: ClaudeState) => void
@@ -127,7 +148,7 @@ export function createClaudeChecker({
   let latest: Promise<ClaudeState> | undefined
   const check = () => {
     const ticket = ++seq
-    latest = detectClaude({ env, run: runClaude }).then((state) => {
+    latest = detectClaude({ env, run: runClaude, program }).then((state) => {
       // Um check antigo que termina depois do mais novo não sobrescreve nada.
       if (ticket === seq) {
         applied = state

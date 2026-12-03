@@ -12,6 +12,7 @@ import { DictationBar } from './DictationBar'
 import { useDictation, type Piece } from './dictation/useDictation'
 import { listMicrophones } from './dictation/capture'
 import { appendPieces } from '../shared/insert'
+import { OrganizedView } from './Organized'
 
 interface Open {
   /** Muda a cada abertura, não a cada renomeação: o editor continua o mesmo. */
@@ -69,6 +70,8 @@ export function Library({
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState<'note' | 'subject'>()
   const [modelOpen, setModelOpen] = useState(false)
+  // Versão organizada do Assunto no lugar da Nota aberta.
+  const [organized, setOrganized] = useState(false)
   const editor = useRef(NO_EDITOR)
   const opening = useRef(0)
   const drawers = useDrawers()
@@ -174,6 +177,7 @@ export function Library({
 
   const leaving = (action: (ticket: number) => Promise<void>) => {
     if (!leave()) return
+    setOrganized(false)
     hideDrawer('subjects-drawer')
     hideDrawer('notes-drawer')
     setRenaming(false)
@@ -191,6 +195,19 @@ export function Library({
       setNotes(list)
       await show(name, list[0], ticket)
     })
+
+  const openOrganized = () =>
+    leaving(async () => {
+      setOpen(undefined)
+      setOrganized(true)
+    })
+
+  // Fonte da Versão organizada: abre a Nota, se ainda estiver no Assunto.
+  const openFile = (file: string) => {
+    const note = notes.find((item) => item.file === file)
+    if (!note) return setError('That note is no longer in this subject.')
+    openNote(note)
+  }
 
   const openNote = (note: NoteInfo) => {
     if (note.file === open?.note.file) return
@@ -242,6 +259,7 @@ export function Library({
     setSubject(undefined)
     setNotes([])
     setOpen(undefined)
+    setOrganized(false)
     setRenaming(false)
   }
 
@@ -522,6 +540,13 @@ export function Library({
           </div>
         )}
         <ul>
+          {subject && (
+            <li>
+              <button className="item" aria-current={organized} onClick={openOrganized}>
+                <span>Organized version</span>
+              </button>
+            </li>
+          )}
           {notes.map((note) => (
             <li key={note.file}>
               <button className="item" aria-current={note.file === open?.note.file} onClick={() => openNote(note)}>
@@ -578,6 +603,9 @@ export function Library({
               <span className="label">Delete</span>
             </button>
           </div>
+        )}
+        {organized && subject && (
+          <OrganizedView key={subject} subject={subject} flagsDrawer={drawers.flags} onOpenNote={openFile} />
         )}
         {open && subject && open.note.unreadable && (
           <Unreadable
