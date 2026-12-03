@@ -32,6 +32,14 @@ export interface ModelState {
 /** Motivo de o Ditado parar sem a pessoa pedir: o Windows suspendeu ou bloqueou. */
 export type DictationInterrupt = 'suspend' | 'lock'
 
+/** Estado do Claude Code; `command` é o que a pessoa copia para resolver (ausente se está pronto). */
+export interface ClaudeState {
+  status: 'missing' | 'outdated' | 'logged-out' | 'ready' | 'broken'
+  version?: string
+  minimum: string
+  command?: string
+}
+
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
 /** O que a interface pode pedir ao processo principal. */
@@ -75,6 +83,10 @@ export interface Api {
   ensureEngine(): Promise<void>
   /** WAV de um trecho, em memória; devolve o texto. */
   transcribe(wav: Uint8Array): Promise<string>
+  /** Estado do Claude Code, guardado no processo principal; a primeira leitura faz a busca. */
+  getClaude(): Promise<ClaudeState>
+  /** Refaz a busca ("Check again"). */
+  checkClaude(): Promise<ClaudeState>
   onDictationInterrupt(listener: (reason: DictationInterrupt) => void): () => void
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>

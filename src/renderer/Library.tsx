@@ -5,6 +5,7 @@ import { drawersFor } from './layout'
 import { message } from './message'
 import { NO_EDITOR, NoteEditor } from './NoteEditor'
 import { Settings } from './Settings'
+import { ClaudeStatus } from './ClaudeStatus'
 import { ModelDialog } from './ModelDialog'
 import { Unreadable } from './Unreadable'
 import { DictationBar } from './DictationBar'
@@ -458,6 +459,7 @@ export function Library({
             </li>
           ))}
         </ul>
+        <ClaudeStatus compact />
         <Settings folder={folder} onChangeFolder={changeFolder} onModel={() => setModelOpen(true)} />
       </nav>
       <section

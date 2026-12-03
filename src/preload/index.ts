@@ -48,6 +48,8 @@ const api: Api = {
   setMicrophone: (id) => ipcRenderer.invoke('mic:set', id),
   ensureEngine: () => ipcRenderer.invoke('engine:ensure'),
   transcribe: (wav) => ipcRenderer.invoke('engine:transcribe', wav),
+  getClaude: () => ipcRenderer.invoke('claude:get'),
+  checkClaude: () => ipcRenderer.invoke('claude:check'),
   onDictationInterrupt: (listener) => {
     const on = (_: unknown, reason: DictationInterrupt) => listener(reason)
     ipcRenderer.on('dictation:interrupt', on)

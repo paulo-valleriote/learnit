@@ -47,6 +47,8 @@ test('primeiro uso, criar Assunto, escrever e reabrir a Nota', async () => {
   await page.getByRole('button', { name: 'Choose another folder' }).click()
   await expect(page.locator('code')).toHaveText(notesFolder)
   await page.getByRole('button', { name: 'Continue' }).click()
+  // Segundo passo do primeiro uso: IA com Claude Code, opcional.
+  await page.getByRole('button', { name: 'Skip for now' }).click()
 
   await page.getByRole('button', { name: '+ Subject' }).click()
   await page.getByRole('textbox', { name: 'Subject name' }).fill('Saga')
