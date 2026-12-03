@@ -342,7 +342,7 @@ test('Configurações: aviso de privacidade e "Open logs folder" abre a pasta do
   await page.getByRole('button', { name: 'Settings' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('combobox', { name: 'Appearance' })).toBeVisible()
-  await expect(dialog).toContainText('sends nothing anywhere')
+  await expect(dialog).toContainText('no telemetry')
   await dialog.getByRole('button', { name: 'Open logs folder' }).click()
   await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual([logs])
   await page.keyboard.press('Escape')
