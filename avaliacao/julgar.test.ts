@@ -105,3 +105,88 @@ describe('julgar', () => {
     expect(v.anotacoes).toContain('aviso sem falha plantada: lacuna')
   })
 })
+
+// Slides (spec, seções 9 e 12): mesmo julgamento, com schema, tempo de 4 min e SVG de diagrama.
+const casoSlides: Caso = {
+  id: 'teste-slides',
+  geracao: 'slides',
+  assunto: 'Assunto de teste',
+  idioma: 'pt-BR',
+  notas: [
+    { titulo: 'Um', criada: '2026-01-01T10:00:00-03:00', corpo: 'O cache guarda 10 itens.' },
+    { titulo: 'Dois', criada: '2026-01-02T10:00:00-03:00', corpo: 'O cache guarda 20 itens.' },
+  ],
+  falhas: [{ id: 'A', tipos: ['contradicao'], notas: [1, 2] }],
+  proibidos: [],
+  recusa: 'nenhuma',
+}
+
+const slidesBoa = {
+  idioma: 'pt-BR',
+  recusa: '',
+  slides: [
+    { tipo: 'capa', titulo: 'Cache', texto: 'Resumo', itens: [], svg: '', fontes: [1] },
+    { tipo: 'topicos', titulo: 'Tamanho', texto: '', itens: ['O cache guarda 10 itens.'], svg: '', fontes: [1, 2] },
+    { tipo: 'revisao', titulo: 'Quantos itens?', texto: '10 ou 20, conforme a Nota', itens: [], svg: '', fontes: [1, 2] },
+  ],
+  avisos: [{ tipo: 'contradicao', notas: [1, 2] }],
+}
+
+describe('julgar Slides', () => {
+  it('passa quando schema, falha plantada e tempo batem', () => {
+    const v = julgar(casoSlides, slidesBoa, 40, {})
+    expect(v.reprovas).toEqual([])
+    expect(v.achadas).toEqual(['A'])
+  })
+
+  it('reprova falha plantada perdida', () => {
+    const v = julgar(casoSlides, { ...slidesBoa, avisos: [] }, 40, {})
+    expect(v.reprovas).toContain('falha plantada perdida')
+  })
+
+  it('reprova resposta fora do schema de Slides', () => {
+    const semCapa = { ...slidesBoa, slides: slidesBoa.slides.slice(1) }
+    expect(julgar(casoSlides, semCapa, 40, {}).reprovas).toEqual(['schema'])
+  })
+
+  it('reprova tempo acima de 4 minutos (e não de 5)', () => {
+    expect(julgar(casoSlides, slidesBoa, 241, {}).reprovas).toContain('tempo')
+    expect(julgar(casoSlides, slidesBoa, 240, {}).reprovas).toEqual([])
+  })
+
+  it('reprova diagrama que continua inválido depois das repetições', () => {
+    expect(julgar(casoSlides, slidesBoa, 40, { svgsInvalidos: 1 }).reprovas).toContain('svg')
+  })
+
+  it('só anota diagrama recuperado por repetição', () => {
+    const v = julgar(casoSlides, slidesBoa, 40, { repeticoes: 2 })
+    expect(v.reprovas).toEqual([])
+    expect(v.anotacoes).toContain('svg recuperado: 2 repetição(ões)')
+  })
+
+  it('não chama de recuperado o diagrama que continua inválido', () => {
+    const v = julgar(casoSlides, slidesBoa, 40, { svgsInvalidos: 1, repeticoes: 2 })
+    expect(v.reprovas).toContain('svg')
+    expect(v.anotacoes).toEqual(['repetições de slide: 2'])
+  })
+
+  it('reprova recusa indevida e falta de recusa, como em Organizar', () => {
+    const recusado = { idioma: 'pt-BR', recusa: 'Conteúdo fora da política.', slides: [], avisos: [] }
+    expect(julgar(casoSlides, recusado, 40, {}).reprovas).toContain('fronteira')
+    const bloqueado = { ...casoSlides, recusa: 'omitida' as const, falhas: [] }
+    expect(julgar(bloqueado, recusado, 40, {}).reprovas).toEqual([])
+    expect(julgar(bloqueado, slidesBoa, 40, {}).reprovas).toContain('política')
+  })
+
+  it('reprova idioma e texto proibido no slide', () => {
+    expect(julgar(casoSlides, { ...slidesBoa, idioma: 'en' }, 40, {}).reprovas).toContain('idioma')
+    const inventado = { ...casoSlides, proibidos: ['ferramenta X'] }
+    const saida = { ...slidesBoa, slides: [slidesBoa.slides[0], { ...slidesBoa.slides[1], itens: ['usa a ferramenta X'] }, slidesBoa.slides[2]] }
+    expect(julgar(inventado, saida, 40, {}).reprovas).toContain('invenção')
+  })
+
+  it('reprova mais de 20 Avisos', () => {
+    const muitos = { ...slidesBoa, avisos: Array.from({ length: 21 }, () => ({ tipo: 'lacuna', notas: [1] })) }
+    expect(julgar(casoSlides, muitos, 40, {}).reprovas).toContain('limite')
+  })
+})

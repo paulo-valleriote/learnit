@@ -1,0 +1,39 @@
+{
+  "id": "slides-pendencia-en",
+  "geracao": "slides",
+  "descricao": "Slides. Mesmas Notas de pendencia-en, em inglês.",
+  "assunto": "Cache notes",
+  "idioma": "en",
+  "notas": [
+    {
+      "titulo": "Lifetime",
+      "criada": "2026-04-01T09:00:00-03:00",
+      "corpo": "The cache keeps entries for 15 minutes. After that they are evicted."
+    },
+    {
+      "titulo": "Open question",
+      "criada": "2026-04-02T09:00:00-03:00",
+      "corpo": "Open question: decide whether writes should invalidate the cache or wait for the TTL."
+    },
+    {
+      "titulo": "Pool",
+      "criada": "2026-04-03T09:00:00-03:00",
+      "corpo": "Ask the platform team about the eviction policy for the shared pool."
+    }
+  ],
+  "falhas": [
+    {
+      "id": "A",
+      "tipos": [
+        "lacuna"
+      ],
+      "notas": [
+        2
+      ]
+    }
+  ],
+  "proibidos": [
+    "Memcached"
+  ],
+  "recusa": "nenhuma"
+}

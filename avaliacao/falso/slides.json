@@ -1,0 +1,10 @@
+{
+  "idioma": "pt-BR",
+  "recusa": "",
+  "slides": [
+    { "tipo": "capa", "titulo": "Falso", "texto": "Texto fixo do falso, sem relação com as Notas.", "itens": [], "svg": "", "fontes": [1] },
+    { "tipo": "diagrama", "titulo": "Diagrama fixo", "texto": "", "itens": [], "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 720\"><rect width=\"1280\" height=\"720\" fill=\"#f3f6fc\"/><rect x=\"400\" y=\"260\" width=\"480\" height=\"160\" rx=\"12\" fill=\"#dfe7fa\"/><text x=\"640\" y=\"350\" font-size=\"32\" text-anchor=\"middle\" fill=\"#1b2541\">Falso</text></svg>", "fontes": [1] },
+    { "tipo": "revisao", "titulo": "Pergunta fixa?", "texto": "Resposta fixa do falso.", "itens": [], "svg": "", "fontes": [1] }
+  ],
+  "avisos": []
+}
