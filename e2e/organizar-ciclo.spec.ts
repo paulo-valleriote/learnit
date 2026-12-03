@@ -204,6 +204,19 @@ test('recusa parcial: a Versão sai com a parte omitida e o motivo', async () =>
   await version('VERSAO 1')
 })
 
+test('recusa total: nada é gravado, a Versão anterior fica e o motivo aparece', async () => {
+  await openOrganized('Descartavel')
+  await version('VERSAO ANTES DA RECUSA', { secoes: [{ titulo: 'Outro', markdown: 'VERSAO ANTES DA RECUSA.', fontes: [1] }] })
+  await organizeButton().click()
+  await expect(page.getByText('VERSAO ANTES DA RECUSA')).toBeVisible({ timeout: 60_000 })
+  await version('VERSAO RECUSADA', { recusa: 'pedido fora da política', secoes: [], avisos: [] })
+  await organizeButton().click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Not organized: pedido fora da política' })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText('VERSAO ANTES DA RECUSA')).toBeVisible()
+  await expect(page.getByText('VERSAO RECUSADA')).toHaveCount(0)
+  await version('VERSAO 1')
+})
+
 test('bloqueios: palavras acima de 12.000 e Nota ilegível, com o motivo', async () => {
   await openOrganized('Grande')
   await expect(page.getByRole('alert').filter({ hasText: '12,001 words' })).toBeVisible()
