@@ -1,5 +1,6 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { wavFromSamples } from '../shared/wav'
@@ -16,6 +17,10 @@ export interface EngineOptions {
   log?: (event: string, fields: Record<string, unknown>) => void
   readyTimeoutMs?: number
   inferenceTimeoutMs?: number
+  /** Arquivo com o PID do motor em uso; um motor órfão de uma queda anterior é encerrado na subida. */
+  pidFile?: string
+  /** Confere se um PID ainda é um whisper-server (padrão: Windows, pelo nome da imagem). */
+  identify?: (pid: number) => Promise<boolean>
 }
 
 export interface Engine {
@@ -28,6 +33,16 @@ export interface Engine {
 
 const LANGUAGE = 'pt'
 const SILENCE = wavFromSamples(new Float32Array(16000))
+
+/** No Windows, o PID ainda é o whisper-server? Sem isso, um PID reaproveitado mataria outro programa. */
+export async function isWhisperServer(pid: number): Promise<boolean> {
+  if (process.platform !== 'win32') return false
+  return new Promise((ok) =>
+    execFile('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true }, (error, stdout) =>
+      ok(!error && stdout.toLowerCase().includes('"whisper-server.exe"')),
+    ),
+  )
+}
 
 /** Porta livre em 127.0.0.1, sorteada pelo sistema. */
 async function freePort(): Promise<number> {
@@ -47,6 +62,8 @@ export function createEngine({
   log = () => {},
   readyTimeoutMs = 120_000,
   inferenceTimeoutMs = 120_000,
+  pidFile,
+  identify = isWhisperServer,
 }: EngineOptions): Engine {
   let child: ChildProcess | undefined
   let base = ''
@@ -72,8 +89,29 @@ export function createEngine({
     }
   }
 
+  // Motor de uma execução que caiu sem encerrar: se o PID ainda for dele, encerra antes de subir outro.
+  const reapOrphan = async () => {
+    if (!pidFile) return
+    let pid: number
+    try {
+      pid = Number(readFileSync(pidFile, 'utf8'))
+    } catch {
+      return
+    }
+    if (Number.isInteger(pid) && pid > 0 && (await identify(pid))) {
+      try {
+        process.kill(pid)
+        log('engine-orphan-killed', {})
+      } catch {
+        // Já saiu.
+      }
+    }
+    rmSync(pidFile, { force: true })
+  }
+
   const start = async (): Promise<void> => {
     const started = Date.now()
+    await reapOrphan()
     const port = await freePort()
     // Segredo novo a cada subida: o caminho dele é a única porta de entrada do motor.
     const secret = randomBytes(24).toString('hex')
@@ -96,7 +134,9 @@ export function createEngine({
     // stdio fechado: nada do motor (que pode ecoar o texto) chega a log ou a disco.
     const process = spawn(command, args, { env, stdio: 'ignore', windowsHide: true })
     child = process
+    if (pidFile && process.pid) writeFileSync(pidFile, String(process.pid))
     process.once('exit', (code) => {
+      if (pidFile) rmSync(pidFile, { force: true })
       if (child !== process) return
       child = undefined
       ready = undefined
@@ -104,8 +144,8 @@ export function createEngine({
     })
     try {
       await waitUntilReady(process)
-      // Aquecimento: o primeiro trecho real não paga a carga. Se falhar, o primeiro trecho real confere de novo.
-      await post('/inference', SILENCE, inferenceTimeoutMs).catch(() => {})
+      // Aquecimento: o primeiro trecho real não paga a carga. Se falhar, o motor não é dado como pronto.
+      await post('/inference', SILENCE, inferenceTimeoutMs)
       log('engine-ready', { ms: Date.now() - started, threads })
     } catch (error) {
       const code = (error as { code?: string }).code ?? 'engine-start'

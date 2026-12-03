@@ -43,13 +43,15 @@ interface Props {
   body: string
   /** Criada agora: ganha o foco e, sem texto, não sobrevive a ser deixada. */
   fresh: boolean
+  /** Com ditado em andamento nesta Nota: mostra a marca onde o próximo trecho entra. */
+  marking: boolean
   handle: { current: EditorHandle }
   onRenamed: (from: string, to: string) => void
   /** O arquivo sumiu por fora e não havia nada pendente. */
   onGone: () => void
 }
 
-export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGone }: Props) {
+export function NoteEditor({ subject, note, body, fresh, marking, handle, onRenamed, onGone }: Props) {
   const [text, setText] = useState(body)
   const [title, setTitle] = useState(note.title)
   const [error, setError] = useState('')
@@ -66,6 +68,7 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
   const area = useRef<HTMLTextAreaElement>(null)
   // Cursor a aplicar depois da renderização do trecho ditado.
   const caret = useRef<number>(undefined)
+  const [mark, setMark] = useState<{ top: number; left: number; height: number }>()
   // Trechos ditados nesta Nota, do mais antigo ao mais novo: `before` é o texto antes do trecho.
   const dictated = useRef<{ before: string; after: string; start: number }[]>([])
 
@@ -182,6 +185,40 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
     return true
   }
 
+  // Marca do cursor: um espelho invisível do texto mede onde o cursor cai, sem mexer no layout do campo.
+  const measure = () => {
+    const el = area.current
+    if (!el || !marking) return setMark(undefined)
+    const style = getComputedStyle(el)
+    const mirror = document.createElement('div')
+    for (const prop of ['font', 'letter-spacing', 'line-height', 'padding', 'border-width', 'text-indent', 'tab-size', 'box-sizing'])
+      mirror.style.setProperty(prop, style.getPropertyValue(prop))
+    Object.assign(mirror.style, {
+      position: 'absolute',
+      visibility: 'hidden',
+      whiteSpace: 'pre-wrap',
+      overflowWrap: 'break-word',
+      top: '0',
+      left: '0',
+      width: `${el.offsetWidth}px`,
+    })
+    mirror.textContent = el.value.slice(0, el.selectionEnd)
+    const marker = document.createElement('span')
+    marker.textContent = '\u200b'
+    mirror.appendChild(marker)
+    document.body.appendChild(mirror)
+    const next = {
+      top: marker.offsetTop - el.scrollTop,
+      left: marker.offsetLeft - el.scrollLeft,
+      height: parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.65,
+    }
+    mirror.remove()
+    // Compara o valor: nova referência a cada medida faria o efeito rodar sem parar.
+    setMark((current) =>
+      current && current.top === next.top && current.left === next.left && current.height === next.height ? current : next,
+    )
+  }
+
   // Em efeito, não na renderização: a limpeza do editor anterior roda antes deste.
   useLayoutEffect(() => {
     handle.current = {
@@ -198,6 +235,7 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
       area.current.setSelectionRange(caret.current, caret.current)
       caret.current = undefined
     }
+    measure()
     return () => {
       handle.current = NO_EDITOR
     }
@@ -240,6 +278,7 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
+      <div className="note-field">
       <textarea
         ref={area}
         aria-label="Note text"
@@ -247,12 +286,22 @@ export function NoteEditor({ subject, note, body, fresh, handle, onRenamed, onGo
         autoFocus={fresh}
         onChange={(event) => type(event.target.value)}
         onBlur={() => save()}
+        onSelect={measure}
+        onScroll={measure}
         onKeyDown={(event) => {
           // Ctrl+Z desfaz um trecho ditado; sem trecho desfazível, o desfazer do campo segue.
           if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && undoDictation())
             event.preventDefault()
         }}
       />
+      {mark && (
+        <span
+          className="insert-mark"
+          aria-hidden="true"
+          style={{ transform: `translate(${mark.left}px, ${mark.top}px)`, height: mark.height }}
+        />
+      )}
+      </div>
     </article>
   )
 }

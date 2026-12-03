@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insertSegment } from './insert'
+import { appendPieces, insertSegment } from './insert'
 
 describe('insertSegment', () => {
   it('troca a seleção pelo trecho e deixa o cursor depois dele', () => {
@@ -8,7 +8,7 @@ describe('insertSegment', () => {
 
   it('sem seleção, insere na posição do cursor sem tocar o texto depois', () => {
     expect(insertSegment('Antes depois', { start: 6, end: 6 }, 'Oi.', false)).toEqual({
-      value: 'Antes Oi.depois',
+      value: 'Antes Oi. depois',
       caret: 9,
     })
   })
@@ -32,5 +32,19 @@ describe('insertSegment', () => {
 
   it('trecho vazio ou só espaço não muda nada', () => {
     expect(insertSegment('abc', { start: 3, end: 3 }, '   ', false)).toBeUndefined()
+  })
+  it('no meio do texto, separa do que vem depois com espaço', () => {
+    expect(insertSegment('um dois', { start: 3, end: 3 }, 'meio', false)!.value).toBe('um meio dois')
+    expect(insertSegment('Oi.', { start: 0, end: 0 }, 'Tchau', false)!.value).toBe('Tchau Oi.')
+  })
+})
+
+describe('appendPieces', () => {
+  it('põe os trechos no fim, com espaço ou parágrafo', () => {
+    expect(appendPieces('Antes.', [{ text: 'um', paragraph: false }, { text: 'dois', paragraph: true }])).toBe('Antes. um\n\ndois')
+  })
+
+  it('texto vazio não ganha quebra antes do primeiro trecho', () => {
+    expect(appendPieces('', [{ text: 'início', paragraph: true }])).toBe('início')
   })
 })

@@ -310,6 +310,7 @@ function start(): void {
   const engine: Engine = createEngine({
     ...engineCommand(appRoot, app.isPackaged, process.resourcesPath),
     model: join(app.getPath('userData'), 'models', MODEL.file),
+    pidFile: join(app.getPath('userData'), 'engine.pid'),
     threads: Math.max(1, Math.min(8, availableParallelism())),
     log: (event, fields) => log.write(event, fields),
   })
@@ -319,8 +320,10 @@ function start(): void {
     if ((await models.get()).status !== 'ready') throw new Error('Model not ready')
     await engine.ensure()
   })
-  handle('engine:transcribe', (wav) => {
+  handle('engine:transcribe', async (wav) => {
     if (!(wav instanceof Uint8Array) || wav.byteLength > MAX_SEGMENT_BYTES) throw new Error('Invalid segment')
+    // O modelo pode ter sumido depois do primeiro Ditado; sem ele, o motor não sobe.
+    if ((await models.get()).status !== 'ready') throw new Error('Model not ready')
     return engine.transcribe(wav)
   })
   handle('mic:get', () => settings.microphone)

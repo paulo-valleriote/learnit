@@ -9,7 +9,11 @@ export interface Microphone {
  * Abre o microfone em 16 kHz mono e entrega os blocos de áudio. O áudio fica só na memória.
  * Lança o erro do navegador (NotAllowedError, NotFoundError, OverconstrainedError) para quem chama decidir a frase.
  */
-export async function openMicrophone(deviceId: string | undefined, onBlock: (samples: Float32Array) => void): Promise<Microphone> {
+export async function openMicrophone(
+  deviceId: string | undefined,
+  onBlock: (samples: Float32Array) => void,
+  onEnded: () => void = () => {},
+): Promise<Microphone> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
@@ -19,6 +23,8 @@ export async function openMicrophone(deviceId: string | undefined, onBlock: (sam
       autoGainControl: false,
     },
   })
+  // Microfone tirado no meio (USB, Bluetooth): a faixa acaba e a sessão precisa saber.
+  stream.getAudioTracks().forEach((track) => track.addEventListener('ended', onEnded))
   const context = new AudioContext({ sampleRate: SAMPLE_RATE })
   const source = context.createMediaStreamSource(stream)
   const processor = context.createScriptProcessor(4096, 1, 1)

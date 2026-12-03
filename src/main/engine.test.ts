@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -128,5 +129,48 @@ describe('motor', () => {
     engine.stop()
     await new Promise((done) => setTimeout(done, 300))
     await expect(fetch(`http://127.0.0.1:${port}/`)).rejects.toThrow()
+  })
+
+  it('encerra o motor órfão do PID anterior, se for mesmo um whisper-server', async () => {
+    const orphan = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+    const pidFile = join(dir, 'engine.pid')
+    await writeFile(pidFile, String(orphan.pid))
+    const engine = createEngine({
+      command: process.execPath,
+      prefixArgs: [FIXTURE],
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      model: 'modelo.bin',
+      threads: 1,
+      pidFile,
+      identify: async () => true,
+      readyTimeoutMs: 15_000,
+    })
+    engines.push(engine)
+    const exited = new Promise((done) => orphan.once('exit', done))
+    await engine.ensure()
+    await exited
+    expect(orphan.signalCode !== null || orphan.exitCode !== null).toBe(true)
+  })
+
+  it('não mexe em um PID que não é o motor', async () => {
+    const unrelated = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+    const pidFile = join(dir, 'engine.pid')
+    await writeFile(pidFile, String(unrelated.pid))
+    const engine = fake({}, {})
+    const other = createEngine({
+      command: process.execPath,
+      prefixArgs: [FIXTURE],
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      model: 'modelo.bin',
+      threads: 1,
+      pidFile,
+      identify: async () => false,
+      readyTimeoutMs: 15_000,
+    })
+    engines.push(other)
+    await other.ensure()
+    expect(unrelated.exitCode).toBeNull()
+    unrelated.kill()
+    engine.stop()
   })
 })

@@ -57,6 +57,9 @@ test.afterAll(async () => {
 })
 
 const text = () => page.getByRole('textbox', { name: 'Note text' })
+// Capturas só da janela do app (page.screenshot), copiadas para o Showcase depois do teste.
+const shots = resolve('shots')
+test.beforeAll(async () => mkdir(shots, { recursive: true }))
 
 test('Ditado: trechos em ordem, parágrafo na pausa longa, Ctrl+D para e Ctrl+Z desfaz um trecho', async () => {
   await page.getByRole('button', { name: 'Saga' }).click()
@@ -64,6 +67,8 @@ test('Ditado: trechos em ordem, parágrafo na pausa longa, Ctrl+D para e Ctrl+Z 
 
   await expect(page.getByRole('status').filter({ hasText: 'Dictating' })).toBeVisible()
   await expect(text()).toHaveValue(/^Trecho 1\. Trecho 2\.\n\nTrecho 3\./, { timeout: 30_000 })
+  await expect(page.locator('.insert-mark')).toBeVisible()
+  await page.screenshot({ path: join(shots, 'dictation-running.png') })
 
   await page.getByRole('button', { name: 'Stop dictation' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Finishing' })).toHaveCount(0, { timeout: 30_000 })
@@ -88,4 +93,11 @@ test('Ditado com Ctrl+D na Nota aberta acrescenta ao texto que já existe', asyn
   await expect(page.getByRole('status').filter({ hasText: 'Finishing' })).toHaveCount(0, { timeout: 30_000 })
   expect((await text().inputValue()).startsWith(before)).toBe(true)
   expect(await text().inputValue()).toMatch(/^Trecho 1\. Trecho 2\./)
+})
+
+test('Configurações mostram o microfone escolhido e o atalho', async () => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('combobox', { name: 'Microphone' })).toHaveValue('')
+  await page.screenshot({ path: join(shots, 'settings-microphone.png') })
+  await page.keyboard.press('Escape')
 })

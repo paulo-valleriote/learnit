@@ -128,6 +128,9 @@ button.item[aria-current='true']::before {
 .note input.note-title { flex: none; height: auto; margin-bottom: 16px; font: 600 22px/1.25 var(--f-titulo); }
 .note textarea { flex: 1; resize: none; padding-bottom: 32px; font: 15px/1.65 var(--f-texto); }
 .note textarea:focus-visible { outline: none; }
+.note-field { position: relative; display: flex; flex: 1; min-height: 0; }
+/* Marca de inserção do ditado: fica sobre o campo e não muda o layout. */
+.insert-mark { position: absolute; top: 0; left: 0; width: 2px; background: var(--acao-texto); pointer-events: none; }
 
 [role='alert'] { flex: none; margin-block: 0 12px; color: var(--perigo); }
 .sheet > [role='alert'] { padding: 16px 32px 0; }

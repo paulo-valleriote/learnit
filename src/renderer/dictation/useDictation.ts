@@ -12,6 +12,9 @@ const NOTICE_MS = 6000
 
 export type Phase = 'idle' | 'preparing' | 'recording' | 'stopping'
 
+/** Por que a sessão parou sem a pessoa pedir. */
+type StopReason = DictationInterrupt | 'silence' | 'mic'
+
 /** Texto de um trecho pronto. `first`: é o primeiro da sessão, o que substitui a seleção. */
 export interface Piece {
   text: string
@@ -82,7 +85,7 @@ export function useDictation({
     finishRef.current(delivered)
   }
 
-  const stop = async (reason?: DictationInterrupt | 'silence') => {
+  const stop = async (reason?: StopReason) => {
     const current = session.current
     if (!current?.mic) return
     current.mic.close()
@@ -90,6 +93,7 @@ export function useDictation({
     if (reason === 'silence') current.notice = 'Stopped after 3 minutes without speech.'
     if (reason === 'suspend') current.notice = 'Stopped because Windows was suspended.'
     if (reason === 'lock') current.notice = 'Stopped because Windows was locked.'
+    if (reason === 'mic') current.notice = 'Stopped: the microphone was disconnected. The speech captured so far was kept.'
     update({ phase: 'stopping', level: 0 })
     for (const segment of current.segmenter.flush().segments) {
       current.queue.push({ wav: wavFromSamples(segment.samples), paragraph: segment.paragraph })
@@ -137,13 +141,13 @@ export function useDictation({
     }
 
     try {
-      current.mic = await openMicrophone(microphone, onBlock)
+      current.mic = await openMicrophone(microphone, onBlock, () => void stop('mic'))
     } catch (error) {
       const name = (error as Error).name
       if (microphone && (name === 'NotFoundError' || name === 'OverconstrainedError')) {
         // Microfone escolhido sumiu: usa o padrão e avisa (spec, seção 6).
         try {
-          current.mic = await openMicrophone(undefined, onBlock)
+          current.mic = await openMicrophone(undefined, onBlock, () => void stop('mic'))
           current.notice = 'The chosen microphone is missing; using the default one.'
         } catch (fallback) {
           return fail(fallback as Error)
