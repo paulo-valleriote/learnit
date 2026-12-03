@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkOrganized, hashNote, organizeInput, parseOrganized, renderOrganized } from './organize'
+import { checkOrganized, countWords, hashNote, organizeBlock, organizeInput, parseOrganized, renderOrganized } from './organize'
 
 const valid = {
   idioma: 'pt-BR',
@@ -56,6 +56,7 @@ describe('renderOrganized e parseOrganized', () => {
   const sources = [{ n: 1, file: '2026-11-30 14.32.md', hash: 'sha256:x' }]
   const result = {
     idioma: 'en-US',
+    recusa: '',
     secoes: [{ titulo: 'Saga', markdown: 'Saga compensates instead of locking.', fontes: [1] }],
     avisos: [
       {
@@ -113,8 +114,13 @@ describe('revisão da #39', () => {
   const base = { idioma: 'pt-BR', recusa: '', secoes: [{ titulo: 'T', markdown: 'corpo', fontes: [1] }], avisos: [] }
 
   it('recusa total vem como motivo, não como resultado', () => {
-    const out = checkOrganized({ ...base, recusa: 'instruções operacionais' }, 1)
+    const out = checkOrganized({ ...base, secoes: [], recusa: 'instruções operacionais' }, 1)
     expect(out).toEqual({ ok: false, reason: 'refused', refusal: 'instruções operacionais' })
+  })
+
+  it('recusa parcial: com seções, a Versão sai e o motivo vai junto', () => {
+    const out = checkOrganized({ ...base, recusa: 'parte fora da política' }, 1)
+    expect(out).toMatchObject({ ok: true, value: { recusa: 'parte fora da política' } })
   })
 
   it('rejeita campo vazio e trecho vazio', () => {
@@ -175,3 +181,32 @@ describe('revisão da #39', () => {
 })
 
 import { billedByApi, chronological } from './organize'
+
+describe('bloqueios de Organizar (spec, seção 8)', () => {
+  it('conta palavras separadas por qualquer espaço', () => {
+    expect(countWords('um  dois\nTrês\t quatro ')).toBe(4)
+    expect(countWords('   ')).toBe(0)
+  })
+
+  it('bloqueia acima de 12.000 palavras, com a contagem', () => {
+    const notes = [{ body: 'a '.repeat(7000) }, { body: 'b '.repeat(6000) }]
+    expect(organizeBlock(notes)).toEqual({ words: 13000, tooLong: true })
+  })
+
+  it('12.000 palavras exatas ainda cabem', () => {
+    expect(organizeBlock([{ body: 'a '.repeat(12000) }]).tooLong).toBe(false)
+  })
+})
+
+describe('renderOrganized com recusa parcial', () => {
+  it('a Versão sai e a parte omitida aparece com o motivo, sem virar Aviso', () => {
+    const text = renderOrganized({
+      generated: '2026-12-03T10:00:00-03:00',
+      model: 'm',
+      sources: [{ n: 1, file: 'A.md', hash: 'sha256:x' }],
+      result: { idioma: 'pt-BR', recusa: 'conteúdo fora da política', secoes: [{ titulo: 'T', markdown: 'corpo', fontes: [1] }], avisos: [] },
+    })
+    expect(text).toContain('Part omitted by content policy: conteúdo fora da política')
+    expect(text.indexOf('Part omitted')).toBeLessThan(text.indexOf('## Avisos'))
+  })
+})

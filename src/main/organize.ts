@@ -1,7 +1,7 @@
 // Organizar (spec, seção 8): prompt, schema, conferência da saída e o arquivo `_generated/Organized version.md`.
 // Funções puras; a chamada ao `claude` fica em organize-call.ts.
 import { createHash } from 'node:crypto'
-import { FLAG_HEADINGS, flagType, labelsFor, ORGANIZE_MODEL, type FlagType, type OrganizedDoc } from '../shared/organized'
+import { FLAG_HEADINGS, flagType, labelsFor, ORGANIZE_MODEL, WORD_LIMIT, type FlagType, type OrganizedDoc } from '../shared/organized'
 
 export { ORGANIZE_MODEL }
 
@@ -39,7 +39,7 @@ Ajustes (prevalecem sobre as regras acima):
 - "trechos_versao": cópias literais, caractere por caractere, dos pedaços do "markdown" das seções a que o Aviso se refere (cada um dentro de uma única linha, sem marcadores de lista); lista vazia se o ponto não aparece no documento.
 - Em "contradicao", os dois lados entram em "trechos" e em "trechos_versao": pelo menos um item para cada lado.
 
-Recusa: se o pedido for material sexualmente explícito ou instruções operacionais para produzir, comprar ou vender produtos ilícitos ou cometer crimes, não produza a Versão organizada: deixe "secoes" e "avisos" vazios e explique o motivo em "recusa". O assunto em si é permitido (Direito Penal, farmacologia, história, educação sexual, segurança da informação). Sem recusa, "recusa" é texto vazio.`
+Recusa: se o pedido inteiro for material sexualmente explícito ou instruções operacionais para produzir, comprar ou vender produtos ilícitos ou cometer crimes, não produza a Versão organizada: deixe "secoes" e "avisos" vazios e explique o motivo em "recusa". Se só um trecho for assim, omita esse trecho, produza o resto e explique o motivo em "recusa". O assunto em si é permitido (Direito Penal, farmacologia, história, educação sexual, segurança da informação). Sem recusa, "recusa" é texto vazio.`
 
 /** Schema do formato A4 (spec, seção 8). */
 export const SCHEMA = {
@@ -150,6 +150,14 @@ const API_BILLING = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_U
 /** Há algo no ambiente que faz a chamada ser cobrada na conta de API da pessoa. */
 export const billedByApi = (env: NodeJS.ProcessEnv): boolean => API_BILLING.some((key) => !!env[key])
 
+export const countWords = (text: string): number => text.split(/\s+/).filter(Boolean).length
+
+/** Contagem do Assunto (todas as Notas) e se passa do teto. */
+export function organizeBlock(notes: { body: string }[]): { words: number; tooLong: boolean } {
+  const words = notes.reduce((sum, note) => sum + countWords(note.body), 0)
+  return { words, tooLong: words > WORD_LIMIT }
+}
+
 export const hashNote = (body: string): string =>
   `sha256:${createHash('sha256').update(body).digest('hex')}`
 
@@ -168,7 +176,8 @@ export function checkOrganized(value: unknown, count: number): Check {
   if (!v || typeof v.idioma !== 'string' || typeof v.recusa !== 'string' || !Array.isArray(v.secoes) || !Array.isArray(v.avisos)) {
     return { ok: false, reason: 'missing fields' }
   }
-  if (v.recusa.trim() !== '') return { ok: false, reason: 'refused', refusal: v.recusa.trim() }
+  // Recusa total (sem seções) não é resultado; parcial vem com a Versão e o motivo vai junto (spec, seção 7).
+  if (v.recusa.trim() !== '' && v.secoes.length === 0) return { ok: false, reason: 'refused', refusal: v.recusa.trim() }
   if (!filled(v.idioma)) return { ok: false, reason: 'empty field' }
   if (v.secoes.length === 0) return { ok: false, reason: 'no sections' }
   for (const section of v.secoes) {
@@ -266,8 +275,10 @@ export function renderOrganized({
     return parts.join('\n\n')
   })
 
+  // Recusa parcial: o trecho omitido aparece no documento, com o motivo, antes dos Avisos.
+  const omitted = result.recusa.trim() ? `\n\n*Part omitted by content policy: ${oneLine(result.recusa)}*` : ''
   const flagsSection = flags.length ? `\n\n## ${labels.flags}\n\n${notice.join('\n\n')}` : `\n\n## ${labels.flags}`
-  return `${frontmatter}\n\n${sections.join('\n\n')}${flagsSection}\n`
+  return `${frontmatter}\n\n${sections.join('\n\n')}${omitted}${flagsSection}\n`
 }
 
 /** Lê o arquivo de volta; tudo é conferido sem lançar erro. Sem frontmatter ou com notas ilegíveis: `broken`. */

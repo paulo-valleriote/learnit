@@ -13,6 +13,8 @@ import { useDictation, type Piece } from './dictation/useDictation'
 import { listMicrophones } from './dictation/capture'
 import { appendPieces } from '../shared/insert'
 import { OrganizedView } from './Organized'
+import { OrganizeBar } from './OrganizeBar'
+import { useOrganizeRun } from './useOrganizeRun'
 
 interface Open {
   /** Muda a cada abertura, não a cada renomeação: o editor continua o mesmo. */
@@ -68,6 +70,7 @@ export function Library({
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
+  const run = useOrganizeRun()
   const [deleting, setDeleting] = useState<'note' | 'subject'>()
   const [modelOpen, setModelOpen] = useState(false)
   // Versão organizada do Assunto no lugar da Nota aberta.
@@ -198,6 +201,17 @@ export function Library({
 
   const openOrganized = () =>
     leaving(async () => {
+      setOpen(undefined)
+      setOrganized(true)
+    })
+
+  // Barra de Organizar: volta para a Versão organizada do Assunto que está gerando.
+  const openOrganizedOf = (name: string) =>
+    leaving(async (ticket) => {
+      setSubject(name)
+      const list = await window.learnit.listNotes(name)
+      if (ticket !== opening.current) return
+      setNotes(list)
       setOpen(undefined)
       setOrganized(true)
     })
@@ -638,6 +652,7 @@ export function Library({
             deleting === 'note'
               ? 'The note goes to the Recycle Bin.'
               : `The subject folder goes to the Recycle Bin with ${notes.length === 1 ? '1 note' : `${notes.length} notes`} and everything else in it.`,
+            deleting === 'subject' && run?.subject === subject && 'Organizing this subject stops, and nothing is saved.',
             dictatingHere() && 'Dictation in progress stops, and dictated text not yet written is discarded.',
           ]
             .filter(Boolean)
@@ -647,6 +662,7 @@ export function Library({
         />
       )}
     </div>
+    {run && <OrganizeBar run={run} onBack={openOrganizedOf} />}
     <DictationBar
       view={dictation.view}
       note={aimRef.current?.file.slice(0, -3)}
