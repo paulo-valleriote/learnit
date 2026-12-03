@@ -20,6 +20,15 @@ export interface FolderState {
 /** `changed`: o arquivo mudou por fora desde o último texto visto; `gone`: sumiu. Nada é gravado nesses casos. */
 export type SaveOutcome = 'saved' | 'changed' | 'gone'
 
+/** Estado do modelo de transcrição; `received` e `total` em bytes. */
+export interface ModelState {
+  status: 'missing' | 'partial' | 'downloading' | 'ready'
+  received: number
+  total: number
+  /** Frase pronta para a pessoa, do último download que falhou. */
+  error?: string
+}
+
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
 /** O que a interface pode pedir ao processo principal. */
@@ -50,6 +59,12 @@ export interface Api {
   closeWindow(): Promise<void>
   /** Abre a pasta de diagnóstico no Explorer. */
   openLogsFolder(): Promise<void>
+  getModel(): Promise<ModelState>
+  /** Começa (ou retoma) o download; o andamento chega por `onModelChange`. */
+  startModel(): Promise<void>
+  /** Para o download e guarda o que já baixou, para retomar depois. */
+  cancelModel(): Promise<void>
+  onModelChange(listener: (state: ModelState) => void): () => void
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>
   renameNote(subject: string, file: string, title: string): Result<string>

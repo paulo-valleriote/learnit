@@ -151,6 +151,13 @@ button.item[aria-current='true']::before {
 button.only-icon { display: grid; place-items: center; width: var(--controle); padding: 0; }
 .heading { min-height: var(--controle); }
 .add-note { flex: none; margin: 4px 4px 0; }
+.add-row { display: flex; flex: none; gap: 8px; margin: 4px 4px 0; }
+.add-row > .add-note { flex: 1; margin: 0; }
+
+/* Barra inferior: andamento do download do modelo; só aparece quando há algo a mostrar. */
+.bottom-bar { flex: none; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-top: 1px solid var(--linha); background: var(--coluna); }
+.bottom-bar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bottom-bar progress { width: 160px; flex: none; accent-color: var(--acao-texto); }
 
 .note-tools { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px 16px 0; }
 .note-tools > button { display: flex; align-items: center; gap: 8px; }
@@ -213,6 +220,9 @@ dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
 .privacy p { margin: 4px 0 0; color: var(--fraco); }
 .logs { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 24px; }
 .logs [role='alert'] { margin: 8px 0 0; color: var(--perigo); }
+.model { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 24px; }
+.model h2 { padding: 0 0 4px; color: inherit; }
+.model p { margin: 4px 0 8px; color: var(--fraco); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

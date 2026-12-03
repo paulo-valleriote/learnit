@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Api } from '../shared/api'
+import type { Api, ModelState } from '../shared/api'
 
 const api: Api = {
   getTheme: () => ipcRenderer.invoke('theme:get'),
@@ -36,6 +36,14 @@ const api: Api = {
   },
   closeWindow: () => ipcRenderer.invoke('window:close'),
   openLogsFolder: () => ipcRenderer.invoke('logs:open'),
+  getModel: () => ipcRenderer.invoke('model:get'),
+  startModel: () => ipcRenderer.invoke('model:start'),
+  cancelModel: () => ipcRenderer.invoke('model:cancel'),
+  onModelChange: (listener) => {
+    const on = (_: unknown, state: ModelState) => listener(state)
+    ipcRenderer.on('model:changed', on)
+    return () => void ipcRenderer.off('model:changed', on)
+  },
 }
 
 contextBridge.exposeInMainWorld('learnit', api)
