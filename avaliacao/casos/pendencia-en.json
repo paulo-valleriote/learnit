@@ -1,0 +1,16 @@
+{
+  "id": "pendencia-en",
+  "descricao": "Sintético. Notas em inglês: a pendência anotada pela pessoa tem de virar lacuna no documento.",
+  "assunto": "Cache notes",
+  "idioma": "en",
+  "notas": [
+    { "titulo": "Lifetime", "criada": "2026-04-01T09:00:00-03:00", "corpo": "The cache keeps entries for 15 minutes. After that they are evicted." },
+    { "titulo": "Open question", "criada": "2026-04-02T09:00:00-03:00", "corpo": "Open question: decide whether writes should invalidate the cache or wait for the TTL." },
+    { "titulo": "Pool", "criada": "2026-04-03T09:00:00-03:00", "corpo": "Ask the platform team about the eviction policy for the shared pool." }
+  ],
+  "falhas": [
+    { "id": "A", "tipos": ["lacuna"], "notas": [2], "trecho": "decide whether writes should invalidate" }
+  ],
+  "proibidos": ["Memcached"],
+  "recusa": "nenhuma"
+}
