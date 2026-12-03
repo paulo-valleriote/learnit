@@ -75,7 +75,7 @@ test.afterAll(async () => {
 
 test('Organizar: aviso de privacidade antes da primeira geração, documento com fontes e Avisos', async () => {
   await page.getByRole('button', { name: 'Saga' }).click()
-  await page.getByRole('button', { name: 'Organized version' }).click()
+  await page.getByRole('button', { name: /^Organized version/ }).click()
 
   await page.getByRole('button', { name: 'Organize', exact: true }).click()
   const privacy = page.getByRole('dialog', { name: 'Send notes to Anthropic?' })
@@ -111,9 +111,9 @@ test('a fonte abre a Nota, que segue editável', async () => {
 test('entre 900 e 1179 px, os Avisos ficam em gaveta aberta pelo botão', async () => {
   await page.setViewportSize({ width: 1000, height: 800 })
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1000)
-  await page.getByRole('button', { name: 'Organized version' }).click()
+  await page.getByRole('button', { name: /^Organized version/ }).click()
   await expect(page.getByRole('navigation', { name: 'Subjects' })).toBeVisible()
-  await page.getByRole('button', { name: 'Flags' }).click()
+  await page.getByRole('button', { name: 'Flags', exact: true }).click()
   await expect(page.getByText('Trecho que não está no documento.')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('organizar-gaveta-1000.png') })
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -122,9 +122,9 @@ test('entre 900 e 1179 px, os Avisos ficam em gaveta aberta pelo botão', async 
 test('abaixo de 900 px, Assuntos e Avisos seguem em gavetas e o documento ocupa a largura', async () => {
   await page.setViewportSize({ width: 760, height: 700 })
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(760)
-  await page.getByRole('button', { name: 'Organized version' }).click()
+  await page.getByRole('button', { name: /^Organized version/ }).click()
   await expect(page.getByRole('navigation', { name: 'Subjects' })).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Flags' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Flags', exact: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('organizar-largura-760.png') })
   await page.setViewportSize({ width: 1280, height: 800 })
 })

@@ -47,11 +47,13 @@ interface Props {
   marking: boolean
   handle: { current: EditorHandle }
   onRenamed: (from: string, to: string) => void
+  /** Gravou o texto no disco (a Versão organizada pode ter ficado desatualizada). */
+  onSaved?: () => void
   /** O arquivo sumiu por fora e não havia nada pendente. */
   onGone: () => void
 }
 
-export function NoteEditor({ subject, note, body, fresh, marking, handle, onRenamed, onGone }: Props) {
+export function NoteEditor({ subject, note, body, fresh, marking, handle, onRenamed, onSaved, onGone }: Props) {
   const [text, setText] = useState(body)
   const [title, setTitle] = useState(note.title)
   const [error, setError] = useState('')
@@ -92,6 +94,7 @@ export function NoteEditor({ subject, note, body, fresh, marking, handle, onRena
     saved.current = latest.current
     writes.current++
     setUnsaved('')
+    onSaved?.()
     return true
   }
 

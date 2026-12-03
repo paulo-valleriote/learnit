@@ -294,9 +294,12 @@ export function parseOrganized(content: string): OrganizedDoc {
     const parsed = JSON.parse(field('notes') ?? 'null') as unknown
     if (!Array.isArray(parsed)) throw new Error('notes')
     sources = parsed.map((item) => {
+      // Hash ausente é aceito: versões anteriores à #42 não o gravavam; quem confere decide o que fazer.
       const source = item as { n?: unknown; file?: unknown; hash?: unknown }
-      if (!isInt(source.n) || typeof source.file !== 'string' || typeof source.hash !== 'string') throw new Error('notes')
-      return { n: source.n, file: source.file, hash: source.hash }
+      if (!isInt(source.n) || typeof source.file !== 'string' || (source.hash !== undefined && typeof source.hash !== 'string')) {
+        throw new Error('notes')
+      }
+      return { n: source.n, file: source.file, hash: source.hash as string | undefined }
     })
   } catch {
     return { broken: true, sources: [], body: rest, flags: [] }

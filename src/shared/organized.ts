@@ -26,8 +26,8 @@ export interface NoteChange {
 export interface OrganizedDoc {
   generated?: string
   model?: string
-  /** Notas usadas, pelo número que o texto cita; `hash` é o do conteúdo na geração. */
-  sources: { n: number; file: string; hash: string }[]
+  /** Notas usadas, pelo número que o texto cita; `hash` é o do conteúdo na geração (ausente em versões anteriores à #42). */
+  sources: { n: number; file: string; hash?: string }[]
   body: string
   flags: OrganizedFlag[]
   broken?: true

@@ -6,8 +6,8 @@ import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readd
 import { join } from 'node:path'
 import { FLAG_HEADINGS, type OrganizedDoc } from '../shared/organized'
 import { OrganizeError } from './organize-call'
-import { hashNote, parseOrganized } from './organize'
-import { listNotes, listSubjects, readNote, subjectPath } from './notes'
+import { parseOrganized } from './organize'
+import { listSubjects, subjectPath } from './notes'
 
 const MAX_BYTES = 1024 * 1024
 const DIR = '_generated'
@@ -46,13 +46,6 @@ export function readOrganized(root: string, subject: string): OrganizedDoc | und
   if (state === 'link') return broken()
   if (lstatSync(path).size > MAX_BYTES) return broken()
   return parseOrganized(readFileSync(path, 'utf8'))
-}
-
-/** Notas legíveis do Assunto agora, com o hash do conteúdo como a geração o guarda. Ilegível não entra. */
-export function currentSources(root: string, subject: string): { file: string; hash: string }[] {
-  return listNotes(root, subject)
-    .filter((note) => !note.unreadable)
-    .map((note) => ({ file: note.file, hash: hashNote(readNote(root, subject, note.file)) }))
 }
 
 /** Pasta `_generated` do Assunto, sem recriar o Assunto. Link recusado. */

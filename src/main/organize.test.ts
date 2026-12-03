@@ -103,10 +103,16 @@ describe('renderOrganized e parseOrganized', () => {
     expect(doc.body).toContain('[compensates instead of locking](#flag-1-lacuna)')
   })
 
-  it('nota sem hash no frontmatter: arquivo quebrado, sem fontes', () => {
-    const doc = parseOrganized('---\ngenerated: x\nmodel: m\nnotes: [{"n":1,"file":"a.md"}]\n---\n\n## T\n\nCorpo.\n')
-    expect(doc.broken).toBe(true)
-    expect(doc.sources).toEqual([])
+  it('versão sem hash (anterior à #42) continua lida: documento, fontes e Avisos aparecem', () => {
+    const doc = parseOrganized('---\ngenerated: x\nmodel: m\nnotes: [{"n":1,"file":"a.md"}]\n---\n\n## T\n\nCorpo.\n\n## Avisos\n\n### 1. Lacuna\n\nFalta.\n')
+    expect(doc.broken).toBeUndefined()
+    expect(doc.body).toBe('## T\n\nCorpo.')
+    expect(doc.sources).toEqual([{ n: 1, file: 'a.md', hash: undefined }])
+    expect(doc.flags).toHaveLength(1)
+  })
+
+  it('notes que não é lista continua quebrado', () => {
+    expect(parseOrganized('---\ngenerated: x\nnotes: 3\n---\n\nCorpo.\n').broken).toBe(true)
   })
 
   it('arquivo sem frontmatter abre inteiro, marcado como quebrado', () => {

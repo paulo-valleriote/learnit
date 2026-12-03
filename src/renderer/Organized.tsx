@@ -50,12 +50,26 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
   const busy = run?.subject === subject
   const ready = claude.state?.status === 'ready'
 
-  const load = () => window.learnit.getOrganized(subject).then(setState, (reason) => setError(message(reason)))
+  // Só a resposta do pedido mais novo vale: uma leitura antiga (outro Assunto, ou antes de uma geração) é descartada.
+  const ticket = useRef(0)
+  const alive = useRef(true)
+  const load = () => {
+    const mine = ++ticket.current
+    window.learnit.getOrganized(subject).then(
+      (next) => mine === ticket.current && alive.current && setState(next),
+      (reason) => mine === ticket.current && alive.current && setError(message(reason)),
+    )
+  }
 
   useEffect(() => {
+    alive.current = true
     setOutcome(undefined)
     setError('')
     void load()
+    return () => {
+      alive.current = false
+      ticket.current++
+    }
   }, [subject])
 
   // A geração pode ter terminado com a pessoa em outra tela: quando sai do estado "gerando", relê o arquivo.
@@ -72,7 +86,10 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
     setError('')
     setActive(undefined)
     setOutcome(undefined)
-    window.learnit.organize(subject).then(setOutcome, (reason) => setError(message(reason)))
+    window.learnit.organize(subject).then(
+      (next) => alive.current && setOutcome(next),
+      (reason) => alive.current && setError(message(reason)),
+    )
   }
 
   // Primeira geração: o aviso de privacidade vem antes; confirmado uma vez, vale para as seguintes.
@@ -168,7 +185,15 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
         {alert && <p role="alert">{alert}</p>}
       </div>
 
-      {doc && !!state?.outdated?.length && (
+      {doc && state?.outdated === 'unknown' && (
+        <aside className="outdated" aria-label="Can't check">
+          <p>
+            <strong>Can't check whether this version is current.</strong> It was saved without the Notes' fingerprints, or its
+            file is damaged. Organize again to update it.
+          </p>
+        </aside>
+      )}
+      {doc && Array.isArray(state?.outdated) && state.outdated.length > 0 && (
         <aside className="outdated" aria-label="Outdated">
           <p>
             <strong>Outdated.</strong> The Notes changed after this version was organized. Organize again to update it.

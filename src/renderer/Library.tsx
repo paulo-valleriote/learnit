@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react'
-import type { NoteInfo } from '../shared/api'
+import type { NoteInfo, OrganizeState } from '../shared/api'
 import { ConfirmDelete } from './ConfirmDelete'
 import { drawersFor } from './layout'
 import { message } from './message'
@@ -15,6 +15,15 @@ import { appendPieces } from '../shared/insert'
 import { OrganizedView } from './Organized'
 import { OrganizeBar } from './OrganizeBar'
 import { useOrganizeRun } from './useOrganizeRun'
+
+// Rótulo da entrada "Organized version" (spec, seção 4): desatualizada, não conferível, ou contagem de Avisos.
+function entryLabel(entry: { outdated: OrganizeState['outdated']; flags: number } | undefined): string {
+  if (!entry) return ''
+  if (entry.outdated === 'unknown') return "Can't check"
+  if (entry.outdated?.length) return 'Outdated'
+  if (entry.flags) return `${entry.flags} ${entry.flags === 1 ? 'flag' : 'flags'}`
+  return ''
+}
 
 interface Open {
   /** Muda a cada abertura, não a cada renomeação: o editor continua o mesmo. */
@@ -71,7 +80,9 @@ export function Library({
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const run = useOrganizeRun()
-  const [outdated, setOutdated] = useState(false)
+  // Entrada "Organized version": "Outdated" ou a contagem de Avisos; `saves` conta as gravações da Nota aberta.
+  const [entry, setEntry] = useState<{ outdated: OrganizeState['outdated']; flags: number }>()
+  const [saves, setSaves] = useState(0)
   const [deleting, setDeleting] = useState<'note' | 'subject'>()
   const [modelOpen, setModelOpen] = useState(false)
   // Versão organizada do Assunto no lugar da Nota aberta.
@@ -292,13 +303,20 @@ export function Library({
 
   useEffect(() => window.learnit.onFolderChange(() => attempt(refresh)), [subject])
 
-  // Relê ao trocar de Nota ou de tela, e quando uma geração termina; a Nota editada só é conferida ao sair dela.
+  // Relê ao trocar de Assunto, de Nota ou de tela, ao salvar uma Nota e ao terminar uma geração. Resposta de
+  // Assunto anterior é descartada.
   useEffect(() => {
-    if (!subject) return setOutdated(false)
-    void window.learnit
-      .getOrganized(subject)
-      .then((state) => setOutdated(!!state.outdated?.length), () => setOutdated(false))
-  }, [subject, notes, run, open, organized])
+    setEntry(undefined)
+    if (!subject) return
+    let stale = false
+    window.learnit.getOrganized(subject).then(
+      (state) => !stale && setEntry({ outdated: state.outdated, flags: state.flags }),
+      () => !stale && setEntry(undefined),
+    )
+    return () => {
+      stale = true
+    }
+  }, [subject, notes, run, open, organized, saves])
 
   useEffect(() => {
     guard.current = {
@@ -567,7 +585,7 @@ export function Library({
             <li>
               <button className="item" aria-current={organized} onClick={openOrganized}>
                 <span>Organized version</span>
-                {outdated && <small>Outdated</small>}
+                {entryLabel(entry) && <small>{entryLabel(entry)}</small>}
               </button>
             </li>
           )}
@@ -650,6 +668,7 @@ export function Library({
             marking={dictation.view.phase !== 'idle' && aimRef.current?.file === open.note.file}
             handle={editor}
             onRenamed={renamedOpen}
+            onSaved={() => setSaves((count) => count + 1)}
             onGone={() => setOpen(undefined)}
           />
         )}

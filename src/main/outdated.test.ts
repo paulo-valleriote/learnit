@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { changesSince } from './outdated'
+import { changesSince, outdatedOf } from './outdated'
+import type { OrganizedDoc } from '../shared/organized'
 
 // Notas usadas na geração (caminho e hash do conteúdo) e as Notas que existem agora.
 const saved = [
@@ -53,5 +54,30 @@ describe('changesSince (spec, seção 7: Desatualizado)', () => {
     expect(changesSince(twins, [{ file: 'y.md', hash: 'same' }, { file: 'z.md', hash: 'same' }])).toEqual([
       { kind: 'renamed', file: 'z.md', from: 'x.md' },
     ])
+  })
+
+  it('Nota editada depois de a geração ler o texto: sai desatualizada assim que a Versão é conferida', () => {
+    // O hash é o do texto que a geração leu; a edição vem depois, no disco.
+    expect(changesSince([{ file: 'a.md', hash: 'lido' }], [{ file: 'a.md', hash: 'editado' }])).toEqual([
+      { kind: 'edited', file: 'a.md' },
+    ])
+  })
+})
+
+describe('outdatedOf (Versão lida do arquivo)', () => {
+  const doc = (over: Partial<OrganizedDoc>): OrganizedDoc => ({ sources: [], body: '', flags: [], ...over })
+
+  it('versão com hash de todas as Notas: compara normalmente', () => {
+    const d = doc({ sources: [{ n: 1, file: 'a.md', hash: 'h1' }] })
+    expect(outdatedOf(d, [{ file: 'a.md', hash: 'h1' }])).toEqual([])
+    expect(outdatedOf(d, [])).toEqual([{ kind: 'removed', file: 'a.md' }])
+  })
+
+  it('sem hash em alguma fonte (anterior à #42): não dá para conferir', () => {
+    expect(outdatedOf(doc({ sources: [{ n: 1, file: 'a.md', hash: undefined }] }), [{ file: 'a.md', hash: 'h1' }])).toBe('unknown')
+  })
+
+  it('arquivo quebrado: não dá para conferir', () => {
+    expect(outdatedOf(doc({ broken: true }), [])).toBe('unknown')
   })
 })
