@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { checkSource, createModelManager, download, type ModelInfo } from './model'
+import { checkSource, createModelManager, describeFailure, download, type ModelInfo } from './model'
 
 // Servidor local falso: o modelo real nunca é baixado em teste.
 const payload = randomBytes(64 * 1024)
@@ -17,7 +17,7 @@ let dir: string
 let hits: { url: string; range?: string }[]
 // Quanto mandar antes de travar (para simular rede parada); `undefined` manda tudo.
 let cutAt: number | undefined
-let serve: (url: string, range: string | undefined) => { status: number; body: Buffer; headers?: Record<string, string> } | undefined
+let serve: (url: string, range: string | undefined) => 'hang' | { status: number; body: Buffer; headers?: Record<string, string> } | undefined
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'learnit-model-'))
@@ -28,6 +28,8 @@ beforeEach(async () => {
     const range = req.headers.range
     hits.push({ url: req.url ?? '', range })
     const custom = serve(req.url ?? '', range)
+    // Não responde nunca: conexão parada antes dos cabeçalhos.
+    if (custom === 'hang') return
     if (custom) {
       res.writeHead(custom.status, custom.headers ?? {})
       res.end(custom.body)
@@ -40,7 +42,9 @@ beforeEach(async () => {
       status = 206
       body = payload.subarray(Number(match[1]))
     }
-    res.writeHead(status, { 'Content-Length': body.length })
+    const headers: Record<string, number | string> = { 'Content-Length': body.length }
+    if (status === 206) headers['Content-Range'] = `bytes ${match![1]}-${payload.length - 1}/${payload.length}`
+    res.writeHead(status, headers)
     // Manda só o começo e segura a conexão aberta, como uma rede parada.
     if (cutAt !== undefined) {
       res.write(body.subarray(0, cutAt))
@@ -181,3 +185,77 @@ async function waitFor(condition: () => boolean, timeout = 5000): Promise<void> 
     await new Promise((done) => setTimeout(done, 10))
   }
 }
+
+describe('falhas de rede e de disco', () => {
+  const signal = () => new AbortController().signal
+  const run = (extra: Partial<Parameters<typeof download>[0]> = {}) =>
+    download({ dir, model: model(), check: localOnly, signal: signal(), onProgress: () => {}, ...extra })
+
+  it('conexão que não responde desiste no prazo e guarda a parte', async () => {
+    writeFileSync(partPath(), payload.subarray(0, 1000))
+    serve = () => 'hang'
+    const error = await run({ connectMs: 100 }).catch((e) => e)
+    expect(error.code).toBe('timeout')
+    expect(statSync(partPath()).size).toBe(1000)
+  })
+
+  it('transferência parada no meio desiste sem bytes novos e guarda a parte', async () => {
+    cutAt = 10_000
+    const error = await run({ idleMs: 150 }).catch((e) => e)
+    expect(error.code).toBe('timeout')
+    expect(statSync(partPath()).size).toBe(10_000)
+    expect(existsSync(finalPath())).toBe(false)
+  })
+
+  it('corpo que termina limpo, mas curto, é erro de rede que guarda a parte', async () => {
+    serve = () => ({ status: 200, body: payload.subarray(0, 30_000) })
+    const error = await run().catch((e) => e)
+    expect(error.code).toBe('short')
+    expect(statSync(partPath()).size).toBe(30_000)
+    expect(existsSync(finalPath())).toBe(false)
+  })
+
+  it('Content-Range que não começa onde a parte termina é recusado e a parte é apagada', async () => {
+    writeFileSync(partPath(), payload.subarray(0, 20_000))
+    serve = (_, range) =>
+      range
+        ? {
+            status: 206,
+            body: payload.subarray(0, payload.length - 0),
+            headers: { 'Content-Range': `bytes 0-${payload.length - 1}/${payload.length}` },
+          }
+        : undefined
+    const error = await run().catch((e) => e)
+    expect(error.code).toBe('range')
+    expect(existsSync(partPath())).toBe(false)
+    expect(existsSync(finalPath())).toBe(false)
+  })
+
+  it('cancelar durante a conferência do hash para e guarda a parte', async () => {
+    writeFileSync(partPath(), payload)
+    const controller = new AbortController()
+    controller.abort()
+    await expect(run({ signal: controller.signal })).rejects.toThrow()
+    expect(statSync(partPath()).size).toBe(payload.length)
+    expect(existsSync(finalPath())).toBe(false)
+  })
+
+  it('Download logo depois de Cancel não fica parado: a segunda tentativa conclui', async () => {
+    const states: { status: string }[] = []
+    const m = createModelManager({ dir, model: model(), emit: (s) => states.push(s), check: localOnly })
+    await m.start()
+    m.cancel()
+    await m.start()
+    await waitFor(() => states.at(-1)?.status === 'ready')
+    expect(existsSync(finalPath())).toBe(true)
+  })
+
+  it.each([
+    ['ENOSPC', 'Not enough disk space'],
+    ['EACCES', "Can't write the model file"],
+    ['EPERM', "Can't write the model file"],
+    ['ECONNRESET', 'Download failed'],
+  ])('mensagem para %s', (code, text) => {
+    expect(describeFailure(code)).toContain(text)
+  })
+})

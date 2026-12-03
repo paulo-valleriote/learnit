@@ -30,6 +30,9 @@ export type Check = (url: URL) => void
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 
 const MAX_REDIRECTS = 5
+// Sem resposta em 30 s, ou sem bytes novos em 60 s, a tentativa acaba e a parte fica para retomar.
+const CONNECT_MS = 30_000
+const IDLE_MS = 60_000
 
 /** Só https, e só para o Hugging Face e o CDN dele (`*.hf.co`). Confere cada redirecionamento. */
 export function checkSource(url: URL): void {
@@ -42,6 +45,15 @@ function failure(code: string, message: string): Error {
   return Object.assign(new Error(message), { code })
 }
 
+/** Frase para a pessoa a partir do código do erro; o resto cai na falha de rede. */
+export function describeFailure(code: string | undefined): string {
+  if (code === 'integrity') return 'The file did not pass the checksum and was discarded. Try again.'
+  if (code === 'ENOSPC') return 'Not enough disk space for the model. Free some space and try again.'
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS' || code === 'EBUSY')
+    return "Can't write the model file. Check the folder permissions and try again."
+  return 'Download failed. Check the connection and try again.'
+}
+
 async function sizeOf(file: string): Promise<number> {
   try {
     return (await stat(file)).size
@@ -50,9 +62,9 @@ async function sizeOf(file: string): Promise<number> {
   }
 }
 
-async function digest(file: string): Promise<string> {
+async function digest(file: string, signal: AbortSignal): Promise<string> {
   const hash = createHash('sha256')
-  for await (const chunk of createReadStream(file)) hash.update(chunk)
+  for await (const chunk of createReadStream(file, { signal })) hash.update(chunk)
   return hash.digest('hex')
 }
 
@@ -87,11 +99,13 @@ export interface DownloadOptions {
   onProgress: (received: number, total: number) => void
   fetcher?: Fetcher
   check?: Check
+  connectMs?: number
+  idleMs?: number
 }
 
 /**
  * Baixa o modelo para `<dir>/<file>.part`, retomando se já houver parte, e só o põe no lugar
- * final depois de conferir tamanho e SHA-256. Cancelar (ou cair) deixa a parte para retomar.
+ * final depois de conferir tamanho e SHA-256. Cancelar, travar ou cair deixa a parte para retomar.
  */
 export async function download({
   dir,
@@ -100,6 +114,8 @@ export async function download({
   onProgress,
   fetcher = fetch,
   check = checkSource,
+  connectMs = CONNECT_MS,
+  idleMs = IDLE_MS,
 }: DownloadOptions): Promise<void> {
   await mkdir(dir, { recursive: true })
   const part = join(dir, `${model.file}.part`)
@@ -111,42 +127,76 @@ export async function download({
     offset = 0
   }
   if (offset < model.size) {
-    const response = await request(model.url, offset, fetcher, check, signal)
-    if (response.status === 416) {
-      await rm(part, { force: true })
-      throw failure('range', 'Range not satisfiable')
+    // Uma tentativa por vez: o timer dela é o que mata uma conexão parada, sem matar o cancelamento da pessoa.
+    const attempt = new AbortController()
+    const stop = () => attempt.abort(signal.reason)
+    signal.addEventListener('abort', stop)
+    let stalled = false
+    let timer: NodeJS.Timeout | undefined
+    const arm = (ms: number) => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        stalled = true
+        attempt.abort()
+      }, ms)
     }
-    if (response.status !== 200 && response.status !== 206) throw failure(`http-${response.status}`, 'Bad status')
-    if (!response.body) throw failure('empty', 'Empty response')
-    // Servidor que ignora Range manda tudo de novo: recomeça do zero.
-    if (response.status === 200) offset = 0
-    let received = offset
-    const counter = new Transform({
-      transform(chunk: Buffer, _, done) {
-        received += chunk.length
-        onProgress(received, model.size)
-        done(null, chunk)
-      },
-    })
-    await pipeline(
-      Readable.fromWeb(response.body as never),
-      counter,
-      createWriteStream(part, { flags: offset > 0 ? 'a' : 'w' }),
-      { signal },
-    )
+    arm(connectMs)
+    try {
+      const response = await request(model.url, offset, fetcher, check, attempt.signal)
+      if (response.status === 416) {
+        await rm(part, { force: true })
+        throw failure('range', 'Range not satisfiable')
+      }
+      if (response.status !== 200 && response.status !== 206) throw failure(`http-${response.status}`, 'Bad status')
+      if (!response.body) throw failure('empty', 'Empty response')
+      if (response.status === 206) {
+        // O trecho tem de começar exatamente onde a parte termina, até o fim do arquivo.
+        const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') ?? '')
+        const valid =
+          match && Number(match[1]) === offset && Number(match[2]) === model.size - 1 && Number(match[3]) === model.size
+        if (!valid) {
+          await response.body.cancel()
+          await rm(part, { force: true })
+          throw failure('range', 'Unexpected Content-Range')
+        }
+      } else {
+        // Servidor que ignora Range manda tudo de novo: recomeça do zero.
+        offset = 0
+      }
+      let received = offset
+      const counter = new Transform({
+        transform(chunk: Buffer, _, done) {
+          arm(idleMs)
+          received += chunk.length
+          onProgress(received, model.size)
+          done(null, chunk)
+        },
+      })
+      arm(idleMs)
+      await pipeline(
+        Readable.fromWeb(response.body as never),
+        counter,
+        createWriteStream(part, { flags: offset > 0 ? 'a' : 'w' }),
+        { signal: attempt.signal },
+      )
+    } catch (error) {
+      if (signal.aborted) throw error
+      if (stalled) throw failure('timeout', 'Download stalled')
+      throw error
+    } finally {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', stop)
+    }
   }
 
-  const complete = (await sizeOf(part)) === model.size
-  if (!complete || (await digest(part)) !== model.sha256) {
+  const written = await sizeOf(part)
+  // Conexão que acabou limpa mas curta: não é arquivo ruim, a parte fica para retomar.
+  if (written < model.size) throw failure('short', 'Connection ended early')
+  if (written > model.size || (await digest(part, signal)) !== model.sha256) {
     await rm(part, { force: true })
     throw failure('integrity', 'Integrity check failed')
   }
   await rename(part, final)
-}
-
-const FRIENDLY = {
-  integrity: 'The file did not pass the checksum and was discarded. Try again.',
-  network: 'Download failed. Check the connection and try again.',
 }
 
 export interface ModelManagerOptions {
@@ -156,11 +206,14 @@ export interface ModelManagerOptions {
   log?: (event: string, fields: Record<string, unknown>) => void
   fetcher?: Fetcher
   check?: Check
+  connectMs?: number
+  idleMs?: number
 }
 
 /** Um download por vez; o estado vai para `emit` (throttled) e pode ser lido a qualquer hora. */
-export function createModelManager({ dir, model, emit, log, fetcher, check }: ModelManagerOptions) {
+export function createModelManager({ dir, model, emit, log, fetcher, check, connectMs, idleMs }: ModelManagerOptions) {
   let current: AbortController | undefined
+  let running: Promise<void> | undefined
   let lastError: string | undefined
   let received = 0
   let lastEmit = 0
@@ -174,12 +227,15 @@ export function createModelManager({ dir, model, emit, log, fetcher, check }: Mo
 
   return {
     async get(): Promise<ModelState> {
-      if (current) return { status: 'downloading', received, total: model.size, error: lastError }
+      if (current && !current.signal.aborted) return { status: 'downloading', received, total: model.size, error: lastError }
       return onDisk()
     },
 
     /** Começa ou retoma; não espera o fim. Erros chegam pelo `emit`. */
     async start(): Promise<void> {
+      if (current && !current.signal.aborted) return
+      // Cancelado, mas ainda parando (ex.: conferindo o hash): espera antes de começar outro.
+      if (current) await running
       if (current) return
       const controller = new AbortController()
       current = controller
@@ -190,7 +246,7 @@ export function createModelManager({ dir, model, emit, log, fetcher, check }: Mo
       lastError = undefined
       received = await sizeOf(join(dir, `${model.file}.part`))
       emit({ status: 'downloading', received, total: model.size })
-      void (async () => {
+      running = (async () => {
         try {
           await download({
             dir,
@@ -198,6 +254,8 @@ export function createModelManager({ dir, model, emit, log, fetcher, check }: Mo
             signal: controller.signal,
             fetcher,
             check,
+            connectMs,
+            idleMs,
             onProgress: (bytes) => {
               received = bytes
               const now = Date.now()
@@ -211,7 +269,7 @@ export function createModelManager({ dir, model, emit, log, fetcher, check }: Mo
           // Cancelar não é falha: a parte fica para retomar.
           if (!controller.signal.aborted) {
             const code = errorCode(error)
-            lastError = code === 'integrity' ? FRIENDLY.integrity : FRIENDLY.network
+            lastError = describeFailure(code)
             log?.('model-failed', { code })
           }
         } finally {
