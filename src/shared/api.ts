@@ -54,6 +54,8 @@ export interface OrganizeState {
   unreadable?: { title: string; reason: string }
   /** Versão pronta que não entrou (a Lixeira falhou): "Try again" a salva sem gerar de novo. */
   pending?: boolean
+  /** Outro Assunto tem a versão pronta sem entrar: Organizar fica parado até ela ser salva. */
+  pendingIn?: string
   /** Frase da última tentativa deste Assunto que não gravou (erro ou cancelamento). */
   failure?: string
 }

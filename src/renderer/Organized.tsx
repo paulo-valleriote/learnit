@@ -119,6 +119,8 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
       : ''
   const otherRunning = !!run && !busy
   const alert = error || state?.failure
+  // Versão pronta de outro Assunto que a Lixeira não deixou entrar: Organizar fica parado até ela ser salva.
+  const otherPending = state?.pendingIn
 
   return (
     <section className="organized" aria-label="Organized version" onMouseOver={onMouseOver} onClick={onClick}>
@@ -128,7 +130,7 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
           {state?.billedByKey && ' Billed to your Anthropic API account.'}
         </p>
         <div className="actions">
-          <button className="primary" onClick={organize} disabled={busy || otherRunning || !ready || !!blocked || !!state?.pending}>
+          <button className="primary" onClick={organize} disabled={busy || otherRunning || !ready || !!blocked || !!state?.pending || !!otherPending}>
             {busy ? 'Organizing…' : doc ? 'Organize again' : 'Organize'}
           </button>
           {busy && <button onClick={() => void window.learnit.cancelOrganize().catch((reason) => setError(message(reason)))}>Cancel</button>}
@@ -141,6 +143,7 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
         </div>
         {blocked && <p role="alert">{blocked}</p>}
         {otherRunning && <p>Another subject is being organized. Wait for it to finish.</p>}
+        {otherPending && <p role="alert">The new version of "{otherPending}" is ready but not saved. Open it and try again.</p>}
         {!ready && claude.state && <ClaudeStatus compact />}
         {outcome && (
           <p className="done">

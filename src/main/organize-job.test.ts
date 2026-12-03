@@ -62,3 +62,19 @@ describe('Parar a geração', () => {
     expect(job.signal.aborted).toBe(false)
   })
 })
+
+describe('Depois de começar a troca, nada para a geração', () => {
+  it('cancelar antes da troca: a troca nem começa', () => {
+    const job = startJob('Saga')
+    expect(job.cancel()).toBe(true)
+    expect(job.beginCommit()).toBe(false)
+  })
+
+  it('começada a troca, cancelar é recusado e o prazo não corta', async () => {
+    const job = startJob('Saga', { timeoutMs: 10 })
+    expect(job.beginCommit()).toBe(true)
+    expect(job.cancel()).toBe(false)
+    await new Promise((done) => setTimeout(done, 30))
+    expect(job.signal.aborted).toBe(false)
+  })
+})

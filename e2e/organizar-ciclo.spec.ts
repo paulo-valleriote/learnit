@@ -68,6 +68,13 @@ test.beforeAll(async () => {
   await writeFile(join(notes, 'Grande', '2026-12-01 13.00.md'), 'palavra '.repeat(12001))
   await mkdir(join(notes, 'Ruim'))
   await writeFile(join(notes, 'Ruim', 'Quebrada.md'), Buffer.from([0xff, 0xfe, 0x00, 0x41]))
+  // Queda entre a Lixeira e a troca: sem arquivo final, a saída completa que sobrou vira a Versão na abertura.
+  await mkdir(join(notes, 'Queda', '_generated', '.tmp-queda'), { recursive: true })
+  await writeFile(join(notes, 'Queda', '2026-12-01 14.00.md'), '---\ncreated: 2026-12-01T14:00:00-03:00\n---\n\nQueda.')
+  await writeFile(
+    join(notes, 'Queda', '_generated', '.tmp-queda', 'Organized version.md'),
+    '---\ngenerated: 2026-12-03T10:00:00-03:00\nmodel: claude-sonnet-5-5\nnotes: [{"n":1,"file":"2026-12-01 14.00.md","hash":"sha256:x"}]\n---\n\n## Queda\n\nVersão RECUPERADA.\n\n## Avisos\n\nNo flags.\n',
+  )
   await writeFile(join(userData, 'settings.json'), JSON.stringify({ theme: 'light', folder: notes, organizeConsent: true }))
   await version('VERSAO 1')
   await setControl()
@@ -104,7 +111,14 @@ test('sobras da geração anterior somem na abertura', async () => {
   expect(existsSync(join(notes, SAGA, '_generated', '.tmp-sobra'))).toBe(false)
 })
 
+test('queda com a saída completa: a Versão é recuperada na abertura', async () => {
+  await openOrganized('Queda')
+  await expect(page.getByText('Versão RECUPERADA.')).toBeVisible()
+  expect(existsSync(join(notes, 'Queda', '_generated', '.tmp-queda'))).toBe(false)
+})
+
 test('gera a Versão organizada e mostra o documento', async () => {
+  await openOrganized(SAGA)
   await organizeButton().click()
   await expect(page.getByRole('button', { name: 'Organize again' })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText('VERSAO 1')).toBeVisible()
@@ -148,6 +162,12 @@ test('Lixeira falha: a anterior fica, a nova espera, e "Try again" salva sem ger
   await expect(page.getByRole('button', { name: 'Organize again' })).toBeDisabled()
   await expect(page.getByText('VERSAO 2')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('organizar-lixeira.png') })
+
+  // Versão de Saga esperando: outro Assunto não gera, e diz por quê.
+  await openOrganized('Excluir')
+  await expect(page.getByRole('button', { name: 'Organize', exact: true })).toBeDisabled()
+  await expect(page.getByRole('alert').filter({ hasText: 'The new version of "Saga" is ready' })).toBeVisible()
+  await openOrganized(SAGA)
 
   await rm(TRASH_FLAG())
   await page.getByRole('button', { name: 'Try again', exact: true }).click()

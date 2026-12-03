@@ -119,3 +119,50 @@ describe('sobras na abertura', () => {
     rmSync(outside, { recursive: true, force: true })
   })
 })
+
+// Saída completa: frontmatter, seção e a seção de Avisos no fim, com a quebra de linha final que o render escreve.
+const complete = (marker: string) => `---\ngenerated: 2026-12-03T10:00:00-03:00\nmodel: m\nnotes: []\n---\n\n## T\n\n${marker}\n\n## Avisos\n\nNo flags.\n`
+
+describe('queda entre a Lixeira e a troca (revisão da #41)', () => {
+  const gen = () => join(root, 'Saga', '_generated')
+
+  it('sem arquivo final, na abertura a saída completa que sobrou vira a Versão organizada', () => {
+    stageOrganized(root, 'Saga', complete('NOVA'))
+    sweepStaged(root)
+    expect(readFileSync(file(), 'utf8')).toBe(complete('NOVA'))
+    expect(readdirSync(gen())).toEqual(['Organized version.md'])
+  })
+
+  it('sobra parcial (cortada no meio) não é promovida', () => {
+    stageOrganized(root, 'Saga', '---\ngenerated: x\nmodel: m\nnotes: []\n---\n\n## T\n\ncortado')
+    sweepStaged(root)
+    expect(existsSync(file())).toBe(false)
+    expect(readdirSync(gen())).toEqual([])
+  })
+
+  it('com arquivo final, a sobra não substitui a anterior', async () => {
+    await commitOrganized(root, 'Saga', stageOrganized(root, 'Saga', complete('ANTIGA')), noTrash)
+    stageOrganized(root, 'Saga', complete('SOBRA'))
+    sweepStaged(root)
+    expect(readFileSync(file(), 'utf8')).toBe(complete('ANTIGA'))
+    expect(readdirSync(gen())).toEqual(['Organized version.md'])
+  })
+
+  it('link no lugar do arquivo final: nada é promovido nem apagado fora', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'learnit-link-'))
+    writeFileSync(join(outside, 'alvo.md'), 'fora')
+    mkdirSync(gen())
+    symlinkSync(join(outside, 'alvo.md'), file(), 'file')
+    stageOrganized(root, 'Saga', complete('NOVA'))
+    sweepStaged(root)
+    expect(readFileSync(join(outside, 'alvo.md'), 'utf8')).toBe('fora')
+    rmSync(outside, { recursive: true, force: true })
+  })
+
+  it('Assunto removido por fora: mensagem do app, não erro do sistema, na montagem e na troca', async () => {
+    rmSync(join(root, 'Saga'), { recursive: true, force: true })
+    expect(() => stageOrganized(root, 'Saga', 'x')).toThrow(/folder is gone.*Nothing was saved/)
+    const staged = join(root, 'Saga', '_generated', '.tmp-x')
+    await expect(commitOrganized(root, 'Saga', staged, noTrash)).rejects.toThrow(/Nothing was saved/)
+  })
+})
