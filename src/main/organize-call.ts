@@ -144,21 +144,25 @@ export interface OrganizeCall {
 }
 
 /**
- * Chama o `claude` com os argumentos da seção 7: sem ferramentas, sem configurações, sem MCP, sem sessão,
+ * Chama o `claude` com os argumentos da seção 7 (Organizar é o padrão; Slides passa o seu prompt, schema e modelo): sem ferramentas, sem configurações, sem MCP, sem sessão,
  * em pasta temporária vazia. As Notas entram pela entrada padrão. A conta ativa é a da própria pessoa.
  * O prazo e o cancelamento vêm de fora, pelo `signal` (organize-job.ts).
  */
-export async function runOrganize({
+export async function runGeneration({
   program,
   env,
   input,
   system = SYSTEM_PROMPT,
+  schema = SCHEMA,
+  model = ORGANIZE_MODEL,
   signal,
 }: {
   program: ClaudeProgram
   env: NodeJS.ProcessEnv
   input: string
   system?: string
+  schema?: object
+  model?: string
   signal: AbortSignal
 }): Promise<OrganizeCall> {
   const file = program.locate(env)
@@ -166,7 +170,7 @@ export async function runOrganize({
   const args = [
     '-p',
     '--model',
-    ORGANIZE_MODEL,
+    model,
     '--effort',
     'low',
     '--safe-mode',
@@ -180,7 +184,7 @@ export async function runOrganize({
     '--system-prompt',
     system,
     '--json-schema',
-    JSON.stringify(SCHEMA),
+    JSON.stringify(schema),
     '--output-format',
     'stream-json',
     '--verbose',
@@ -195,3 +199,4 @@ export async function runOrganize({
     await rm(cwd, { recursive: true, force: true })
   }
 }
+

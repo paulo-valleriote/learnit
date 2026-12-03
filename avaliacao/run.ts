@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { REAL_PROGRAM, type ClaudeProgram } from '../src/main/claude'
 import { billedByApi, ORGANIZE_MODEL, organizeInput, SYSTEM_PROMPT } from '../src/main/organize'
-import { OrganizeError, runOrganize } from '../src/main/organize-call'
+import { OrganizeError, runGeneration as runOrganize } from '../src/main/organize-call'
 import { julgar, type Caso, type Nota } from './julgar'
 
 const EXECUCOES = 3

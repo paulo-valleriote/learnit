@@ -1,5 +1,6 @@
 import type { Theme } from './theme'
 import type { NoteChange, OrganizedDoc } from './organized'
+import type { SlidesDoc } from './slides'
 
 export interface NoteInfo {
   file: string
@@ -41,34 +42,38 @@ export interface ClaudeState {
   command?: string
 }
 
-/** Estado de Organizar no Assunto: `doc` ausente se ainda não foi gerada. */
-export interface OrganizeState {
+/** Estado de uma geração (Versão organizada ou Slides) no Assunto: `doc` ausente se ainda não foi gerada. */
+export interface GeneratedState<D> {
   notes: number
   /** Há key de API no ambiente: a chamada é cobrada na conta de API da pessoa. */
   billedByKey: boolean
   consented: boolean
-  doc?: OrganizedDoc
-  /** Palavras de todas as Notas legíveis do Assunto (o teto é `WORD_LIMIT`). */
+  doc?: D
+  /** Palavras de todas as Notas legíveis do Assunto (o teto depende do tipo). */
   words: number
-  /** Nota ilegível no Assunto: bloqueia Organizar. */
+  /** Nota ilegível no Assunto: bloqueia a geração. */
   unreadable?: { title: string; reason: string }
-  /** Mudanças das Notas desde a geração; `unknown` quando não dá para conferir (sem hash ou arquivo quebrado). Ausente sem Versão. */
+  /** Mudanças das Notas desde a geração; `unknown` quando não dá para conferir (sem hash ou arquivo quebrado). Ausente sem doc. */
   outdated?: NoteChange[] | 'unknown'
-  /** Quantidade de Avisos da Versão (0 sem Versão). */
+  /** Quantidade de Avisos do doc (0 sem doc). */
   flags: number
-  /** Versão pronta que não entrou (a Lixeira falhou): "Try again" a salva sem gerar de novo. */
+  /** Saída pronta que não entrou (a Lixeira falhou): "Try again" a salva sem gerar de novo. */
   pending?: boolean
-  /** Outro Assunto tem a versão pronta sem entrar: Organizar fica parado até ela ser salva. */
+  /** Outra geração (de outro Assunto ou tipo) tem saída pronta sem entrar: a geração fica parada até ela ser salva. */
   pendingIn?: string
   /** Frase da última tentativa deste Assunto que não gravou (erro ou cancelamento). */
   failure?: string
 }
+
+export type OrganizeState = GeneratedState<OrganizedDoc>
+export type SlidesState = GeneratedState<SlidesDoc>
 
 /** Geração em andamento, para a barra inferior e o fechamento do app. */
 export interface OrganizeRun {
   subject: string
   /** Instante de início (ms desde a época). */
   started: number
+  kind: 'organize' | 'slides'
 }
 
 /** Resultado de uma geração que terminou e foi gravada. */
@@ -78,6 +83,10 @@ export interface OrganizeOutcome {
   fiveHour?: number
   sevenDay?: number
   overage: boolean
+}
+
+export interface SlidesOutcome extends Omit<OrganizeOutcome, 'doc'> {
+  doc: SlidesDoc
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -141,7 +150,12 @@ export interface Api {
   saveOrganized(): Promise<void>
   getOrganizeRun(): Promise<OrganizeRun | undefined>
   onOrganizeRun(listener: (run: OrganizeRun | undefined) => void): () => void
-  onDictationInterrupt(listener: (reason: DictationInterrupt) => void): () => void
+  /** Estado dos Slides no Assunto. */
+  getSlides(subject: string): Promise<SlidesState>
+  /** Gera os Slides do Assunto e grava a pasta. */
+  generateSlides(subject: string): Promise<SlidesOutcome>
+  /** Salva os Slides prontos que a Lixeira não deixou entrar. */
+  saveSlides(): Promise<void>
   // Síncronas: têm de terminar antes de a janela fechar, e em ordem.
   saveNote(subject: string, file: string, body: string, seen: string): Result<SaveOutcome>
   renameNote(subject: string, file: string, title: string): Result<string>

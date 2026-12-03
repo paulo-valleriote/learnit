@@ -315,3 +315,20 @@ dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
 /* Gaveta de Avisos: à direita, sob a barra de título. */
 .flags.drawer { inset: 36px 0 0 auto; width: 288px; margin: 0; border: 0; border-left: 1px solid var(--linha); border-radius: var(--raio-g) 0 0 var(--raio-g); }
 .organized .empty { padding: 16px 32px; color: var(--fraco); }
+
+/* Slides (spec, seção 9): miniaturas 1280×720 com legenda; o SVG só aparece como imagem. */
+.slides { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.slides .outdated { margin: 0 32px 8px; padding: 8px 12px; border-left: 3px solid var(--atencao-f); background: var(--sel); }
+.slides .outdated p, .slides .outdated ul { margin: 0; }
+.slides .outdated ul { padding-left: 18px; }
+.slides .omitted { margin: 0 32px 8px; color: var(--fraco); font-size: 12px; }
+.slides-body { display: flex; flex: 1; min-height: 0; }
+.slide-grid { flex: 1; min-width: 0; margin: 0; padding: 16px 32px 32px; overflow: auto; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; align-content: start; }
+.slide-grid .slide { margin: 0; }
+.slide-grid img { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); }
+.slide-grid .invalid-card { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; margin: 0; border: 1px dashed var(--erro-f); border-radius: var(--raio-g); color: var(--erro-f); }
+.slide-grid .caption { margin: 6px 0 2px; font-size: 13px; }
+.slide-grid .sources { margin: 0; color: var(--fraco); font-size: 12px; }
+.slides .link { padding: 0; border: 0; background: none; color: var(--acao-texto); font: inherit; text-decoration: underline; cursor: pointer; }
+.slides .flags { overflow: auto; }
+.slides .flags li > .link { margin-right: 4px; }

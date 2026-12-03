@@ -2,7 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { commitOrganized, readOrganized, stageOrganized, sweepStaged } from './organized-file'
+import { commitOrganized, ORGANIZED_ENTRY, readOrganized, stageOrganized } from './organized-file'
+import { sweepStaged as sweepEntries } from './generated-file'
+
+const sweepStaged = (root: string) => sweepEntries(root, [ORGANIZED_ENTRY])
 
 let root: string
 beforeEach(() => {

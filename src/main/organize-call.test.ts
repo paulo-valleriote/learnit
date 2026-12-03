@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { REAL_PROGRAM, type ClaudeProgram } from './claude'
 import { ORGANIZE_MODEL } from './organize'
-import { OrganizeError, parseStream, runOrganize } from './organize-call'
+import { OrganizeError, parseStream, runGeneration } from './organize-call'
 
 // Claude Code falso: o único `claude` que estes testes executam.
 const fake = resolve('src/main/fixtures/fake-claude.mjs')
@@ -114,13 +114,13 @@ describe('parseStream', () => {
   })
 })
 
-describe('runOrganize', () => {
+describe('runGeneration', () => {
   it('chama o claude com o isolamento da seção 7 e manda as Notas pela entrada padrão', async () => {
     const argsFile = join(dir, 'args.json')
     const inputFile = join(dir, 'input.txt')
     const output = join(dir, 'out.json')
     writeFileSync(output, JSON.stringify({ idioma: 'pt-BR', secoes: [{ titulo: 'T', markdown: 'm', fontes: [1] }], avisos: [] }))
-    const call = await runOrganize({
+    const call = await runGeneration({
       program: fakeProgram,
       env: {
         ...process.env,
@@ -150,14 +150,14 @@ describe('runOrganize', () => {
 
   it('falha quando o claude não devolve resultado', async () => {
     await expect(
-      runOrganize({ program: fakeProgram, env: { ...process.env, FAKE_CLAUDE_OUTPUT: '' }, input: 'x', signal: new AbortController().signal }),
+      runGeneration({ program: fakeProgram, env: { ...process.env, FAKE_CLAUDE_OUTPUT: '' }, input: 'x', signal: new AbortController().signal }),
     ).rejects.toThrow(OrganizeError)
   })
 
   it('parar a geração mata o claude e o neto dele, sem esperar a saída fechar', async () => {
     const pidFile = join(dir, 'pid.txt')
     const controller = new AbortController()
-    const running = runOrganize({
+    const running = runGeneration({
       program: fakeProgram,
       env: { ...process.env, FAKE_CLAUDE_HANG: pidFile },
       input: 'x',
@@ -174,7 +174,7 @@ describe('runOrganize', () => {
   it('já parado antes de começar, nada roda', async () => {
     const controller = new AbortController()
     controller.abort(new OrganizeError('stopped', 'x'))
-    await expect(runOrganize({ program: fakeProgram, env: process.env, input: 'x', signal: controller.signal })).rejects.toMatchObject({
+    await expect(runGeneration({ program: fakeProgram, env: process.env, input: 'x', signal: controller.signal })).rejects.toMatchObject({
       kind: 'stopped',
     })
   })
@@ -182,7 +182,7 @@ describe('runOrganize', () => {
   it('o limite de uso chega até quem chamou', async () => {
     const at = Math.floor(Date.now() / 1000) + 3600
     await expect(
-      runOrganize({
+      runGeneration({
         program: fakeProgram,
         env: { ...process.env, FAKE_CLAUDE_LIMIT: String(at) },
         input: 'x',
