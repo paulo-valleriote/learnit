@@ -54,6 +54,13 @@ export function createOrderedQueue<T, R>({ run, onResult, onHalt }: QueueOptions
     },
     remaining: () => items.length,
     isHalted: () => halted,
+    /** Para a fila por falha fora de um trecho (o motor não subiu): espera `retry` ou `discard`. */
+    halt(reason: unknown): void {
+      if (halted) return
+      halted = true
+      attempts = 0
+      onHalt(reason)
+    },
     /** Descarta tudo o que falta (sessão cancelada): o trecho em curso, se houver, não é entregue. */
     clear(): void {
       items.length = 0

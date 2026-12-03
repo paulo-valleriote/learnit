@@ -64,6 +64,8 @@ test('falha do motor: reinicia e repete; depois "Try again" retoma e os trechos 
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(text()).toHaveValue(/Trecho 1\./, { timeout: 60_000 })
   await expect(page.getByRole('alert')).toHaveCount(0)
+  // Try again não encerra a gravação: o microfone segue aberto e o Stop continua na tela.
+  await expect(page.getByRole('button', { name: 'Stop dictation' })).toBeVisible()
   // O microfone falso pode acabar antes: para só se ainda estiver gravando.
   const stop = page.getByRole('button', { name: 'Stop dictation' })
   if (await stop.isVisible()) await stop.click()

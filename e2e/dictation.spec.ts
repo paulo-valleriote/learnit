@@ -160,6 +160,27 @@ test('trocar de Nota no meio do Ditado: o texto que chega depois entra no fim da
   await expect.poll(async () => (await notesIn('Saga')).some(grown)).toBe(true)
 })
 
+test('Lixeira falha ao apagar: nada se apaga e o Ditado segue com o texto', async () => {
+  await app.evaluate(({ shell }) => {
+    shell.trashItem = async () => {
+      throw new Error('no recycle bin')
+    }
+  })
+  await page.getByRole('button', { name: '+ Note' }).click()
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(/^\d{4}-\d\d-\d\d /)
+  await page.getByRole('button', { name: 'Dictate' }).click()
+  await expect(text()).toHaveValue(/Trecho \d+\./, { timeout: 30_000 })
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('nothing was deleted')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
+  // O Ditado não parou: continua gravando e o texto já ditado segue na Nota.
+  await expect(dictating()).toBeVisible()
+  await expect(text()).toHaveValue(/Trecho \d+\./)
+  await page.getByRole('button', { name: 'Stop dictation' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Finishing' })).toHaveCount(0, { timeout: 30_000 })
+})
+
 test('apagar a Nota que recebe o Ditado para o microfone, descarta o pendente e avisa na confirmação', async () => {
   await page.getByRole('button', { name: 'Saga', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible()

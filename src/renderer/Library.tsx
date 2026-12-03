@@ -46,6 +46,8 @@ export interface Guard {
   unsaved: () => string | undefined
   /** Há ditado em curso (gravando ou transcrevendo o final). */
   dictating: () => boolean
+  /** O ditado parou numa falha e espera "Try again" ou "Discard". */
+  halted: () => boolean
 }
 
 export function Library({
@@ -262,6 +264,7 @@ export function Library({
       abandon: () => void editor.current.abandon(),
       unsaved: () => (editor.current.pending() ? editor.current.text() : undefined),
       dictating: () => dictation.busy(),
+      halted: () => dictation.halted(),
     }
     return () => {
       guard.current = undefined
@@ -380,20 +383,25 @@ export function Library({
   }
 
   const remove = async () => {
-    // Apagar a Nota ou o Assunto que recebe o ditado: para o microfone e descarta o texto que ainda não entrou (a confirmação avisa).
-    if (dictatingHere()) {
+    // Apagar a Nota ou o Assunto que recebe o ditado: o ditado para e o texto que ainda não entrou é descartado (a confirmação avisa).
+    // Só depois que a exclusão deu certo: se a Lixeira falhar, nada se apaga e o ditado segue.
+    const dictated = dictatingHere()
+    // Trechos que entraram com a confirmação aberta são gravados antes: nada fica pendente numa Nota que vai sumir,
+    // senão a conferência do disco os recriaria como `(conflict)`.
+    if (!editor.current.flush()) throw new Error('Not deleted: the note could not be saved first.')
+    const dropDictation = () => {
+      if (!dictated) return
       aimRef.current = undefined
       held.current = []
       dictation.cancel()
     }
-    // Trechos que entraram com a confirmação aberta são gravados antes: nada fica pendente numa Nota que vai sumir,
-    // senão a conferência do disco os recriaria como `(conflict)`.
-    if (!editor.current.flush()) throw new Error('Not deleted: the note could not be saved first.')
     if (deleting === 'note') {
       await window.learnit.deleteNote(subject!, open!.note.file)
+      dropDictation()
       removeOpen(open!.note.file)
     } else {
       await window.learnit.deleteSubject(subject!)
+      dropDictation()
       closeSubject()
       setSubjects(await window.learnit.listSubjects())
     }
@@ -615,6 +623,7 @@ export function Library({
       onStop={() => void dictation.stop()}
       onRetry={dictation.retry}
       onDiscard={dictation.discard}
+      onDismiss={dictation.dismiss}
     />
     </>
   )

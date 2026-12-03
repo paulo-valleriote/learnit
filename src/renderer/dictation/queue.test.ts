@@ -104,4 +104,23 @@ describe('createOrderedQueue', () => {
     expect(done).toEqual([])
     expect(queue.remaining()).toBe(0)
   })
+
+  it('"halt" (motor não subiu, fila vazia) para e espera "Try again"; o trecho seguinte fica parado até lá', async () => {
+    const done: string[] = []
+    let halted: unknown
+    const queue = createOrderedQueue<string, string>({
+      run: async (item) => item,
+      onResult: (item) => done.push(item),
+      onHalt: (reason) => (halted = reason),
+    })
+    queue.halt('motor')
+    expect(halted).toBe('motor')
+    expect(queue.isHalted()).toBe(true)
+    queue.push('a')
+    await queue.idle()
+    expect(done).toEqual([])
+    queue.retry()
+    await queue.idle()
+    expect(done).toEqual(['a'])
+  })
 })
