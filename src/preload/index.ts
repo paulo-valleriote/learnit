@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Api, ClaudeState, DictationInterrupt, ModelState, OrganizeOutcome, OrganizeRun, OrganizeState, SlidesOutcome } from '../shared/api'
+import type { Api, ClaudeState, DictationInterrupt, ModelState, OrganizeOutcome, OrganizeRun, OrganizeState, SlidesOutcome, UpdateState } from '../shared/api'
 
 const api: Api = {
   getTheme: () => ipcRenderer.invoke('theme:get'),
@@ -70,6 +70,13 @@ const api: Api = {
     const on = (_: unknown, run: OrganizeRun | undefined) => listener(run)
     ipcRenderer.on('organize:changed', on)
     return () => void ipcRenderer.off('organize:changed', on)
+  },
+  getUpdates: () => ipcRenderer.invoke('update:get'),
+  setUpdates: (enabled) => ipcRenderer.invoke('update:set', enabled),
+  onUpdatesChange: (listener) => {
+    const on = (_: unknown, state: UpdateState) => listener(state)
+    ipcRenderer.on('update:changed', on)
+    return () => void ipcRenderer.off('update:changed', on)
   },
   onDictationInterrupt: (listener) => {
     const on = (_: unknown, reason: DictationInterrupt) => listener(reason)

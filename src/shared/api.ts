@@ -31,6 +31,12 @@ export interface ModelState {
   error?: string
 }
 
+/** Aviso de versão nova; `url` é montado pelo processo principal a partir da versão validada. */
+export interface UpdateState {
+  enabled: boolean
+  notice?: { version: string; url: string }
+}
+
 /** Motivo de o Ditado parar sem a pessoa pedir: o Windows suspendeu ou bloqueou. */
 export type DictationInterrupt = 'suspend' | 'lock'
 
@@ -156,6 +162,10 @@ export interface Api {
   saveOrganized(): Promise<void>
   getOrganizeRun(): Promise<OrganizeRun | undefined>
   onOrganizeRun(listener: (run: OrganizeRun | undefined) => void): () => void
+  /** Aviso de versão nova e se a verificação está ligada. */
+  getUpdates(): Promise<UpdateState>
+  setUpdates(enabled: boolean): Promise<void>
+  onUpdatesChange(listener: (state: UpdateState) => void): () => void
   /** Estado dos Slides no Assunto. */
   getSlides(subject: string): Promise<SlidesState>
   /** Gera os Slides do Assunto e grava a pasta. */

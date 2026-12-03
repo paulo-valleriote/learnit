@@ -6,6 +6,7 @@ import { FolderMissing } from './FolderMissing'
 import { DownloadBar } from './DownloadBar'
 import { Library, type Guard } from './Library'
 import { useOrganizeRun } from './useOrganizeRun'
+import { UpdateBar } from './UpdateBar'
 
 export function App() {
   const [state, setState] = useState<FolderState>()
@@ -86,6 +87,7 @@ export function App() {
           <FirstUse suggested={state.suggested} onDone={(folder) => setState({ ...state, folder })} />
         ))}
       <DownloadBar />
+      <UpdateBar />
       {closing && (
         <ConfirmClose
           reason={closing}

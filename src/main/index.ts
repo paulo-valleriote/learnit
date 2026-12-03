@@ -52,6 +52,7 @@ import {
   subjectPath,
 } from './notes'
 import { openWebLink } from './links'
+import { available, checkForUpdate, updateSource } from './update-check'
 import { createModelManager, MODEL } from './model'
 import { createEngine, type Engine } from './engine'
 import { engineCommand } from './engine-command'
@@ -335,6 +336,32 @@ function start(): void {
     emit: (state) => mainWindow?.webContents.send('model:changed', state),
     log: (event, fields) => log.write(event, fields),
   })
+  // Aviso de versão nova (spec, seção 13): consulta ao abrir, no máximo 1 vez por dia; falha em silêncio.
+  const enabled = () => settings.checkUpdates !== false
+  const updates = () => ({ enabled: enabled(), notice: available(enabled(), settings.updateCheck, app.getVersion()) })
+  const notifyUpdates = () => mainWindow?.webContents.send('update:changed', updates())
+  handle('update:get', () => updates())
+  handle('update:set', (value) => {
+    if (typeof value !== 'boolean') throw new Error('Invalid setting')
+    settings.checkUpdates = value
+    save()
+    notifyUpdates()
+  })
+  const checkUpdates = async () => {
+    const next = await checkForUpdate({
+      enabled: enabled(),
+      last: settings.updateCheck,
+      now: Date.now(),
+      fetcher: fetch,
+      source: updateSource(),
+      log: (event, fields) => log.write(event, fields),
+    })
+    if (!next) return
+    settings.updateCheck = next
+    save()
+    notifyUpdates()
+  }
+  void checkUpdates().catch((error) => log.write('update-check-failed', { code: errorCode(error) }))
   handle('model:get', () => models.get())
   handle('model:start', () => models.start())
   handle('model:cancel', () => models.cancel())

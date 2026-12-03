@@ -6,6 +6,7 @@ Two AI actions, both optional: **Organize** (an organized version of a subject, 
 
 - Platform: Windows 11 x64. Windows 10 is not guaranteed; ARM64 is not supported.
 - Notes stay in a folder on your computer. There is no account, no backend and no telemetry.
+- The only network request is an optional check for new versions: once a day, when learn it opens, it asks GitHub Releases for the published releases and shows a link if there is a newer one. It downloads and installs nothing, and you can turn it off in Settings.
 - Dictation is in Portuguese only. Its model (about 514 MB) is downloaded on first use, after you confirm.
 - The AI actions use the Claude Code installed on your computer, with your own account. Without it, they are unavailable.
 

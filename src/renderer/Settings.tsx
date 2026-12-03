@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isTheme, THEMES, type Theme } from '../shared/theme'
-import type { ModelState } from '../shared/api'
+import type { ModelState, UpdateState } from '../shared/api'
 import { message } from './message'
 import { listMicrophones } from './dictation/capture'
 import { percent, useModel } from './useModel'
@@ -29,10 +29,12 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
   const model = useModel()
   const [microphones, setMicrophones] = useState<{ id: string; label: string }[]>([])
   const [microphone, setMicrophone] = useState('')
+  const [updates, setUpdates] = useState<UpdateState>()
 
   useEffect(() => {
     void window.learnit.getTheme().then(setTheme)
     void window.learnit.getMicrophone().then((id) => setMicrophone(id ?? ''))
+    void window.learnit.getUpdates().then(setUpdates, () => undefined)
   }, [])
 
   // Lista ao abrir: o Windows pode ter trocado os microfones desde a última vez.
@@ -111,11 +113,32 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
           <h2 id="claude-title">Claude Code</h2>
           <ClaudeStatus />
         </section>
+        <section className="updates" aria-labelledby="updates-title">
+          <h2 id="updates-title">Updates</h2>
+          <label>
+            <input
+              type="checkbox"
+              checked={updates?.enabled ?? true}
+              disabled={updates === undefined}
+              onChange={(event) => {
+                const enabled = event.target.checked
+                setUpdates((current) => current && { ...current, enabled, notice: enabled ? current.notice : undefined })
+                void window.learnit.setUpdates(enabled).catch((reason) => setError(message(reason)))
+              }}
+            />
+            Check for new versions
+          </label>
+          <p>
+            Once a day, when learn it opens, it asks GitHub Releases for the list of published releases. The request
+            has no account or personal data. It only shows a link; nothing is downloaded or installed.
+          </p>
+        </section>
         <section className="privacy" aria-labelledby="privacy-title">
           <h2 id="privacy-title">Privacy</h2>
           <p>
-            Your notes stay in the folder above. learn it has no account and sends nothing anywhere. Its diagnostic
-            log stays on this computer and never contains note text, titles or paths.
+            Your notes stay in the folder above. learn it has no account and no telemetry. Its only network request
+            is the check for new versions, above. Its diagnostic log stays on this computer and never contains note
+            text, titles or paths.
           </p>
         </section>
         <section className="logs">
