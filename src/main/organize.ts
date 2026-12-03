@@ -289,14 +289,14 @@ export function parseOrganized(content: string): OrganizedDoc {
   const rest = content.slice(match[0].length)
 
   const field = (name: string) => new RegExp(`^${name}: (.*)$`, 'm').exec(header)?.[1]?.trim()
-  let sources: { n: number; file: string }[]
+  let sources: OrganizedDoc['sources']
   try {
     const parsed = JSON.parse(field('notes') ?? 'null') as unknown
     if (!Array.isArray(parsed)) throw new Error('notes')
     sources = parsed.map((item) => {
-      const source = item as { n?: unknown; file?: unknown }
-      if (!isInt(source.n) || typeof source.file !== 'string') throw new Error('notes')
-      return { n: source.n, file: source.file }
+      const source = item as { n?: unknown; file?: unknown; hash?: unknown }
+      if (!isInt(source.n) || typeof source.file !== 'string' || typeof source.hash !== 'string') throw new Error('notes')
+      return { n: source.n, file: source.file, hash: source.hash }
     })
   } catch {
     return { broken: true, sources: [], body: rest, flags: [] }

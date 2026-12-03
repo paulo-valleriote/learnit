@@ -95,12 +95,18 @@ describe('renderOrganized e parseOrganized', () => {
       renderOrganized({ generated: '2026-12-03T10:00:00-03:00', model: 'claude-sonnet-5-5', sources, result: result as never }),
     )
     expect(doc.broken).toBeFalsy()
-    expect(doc.sources).toEqual([{ n: 1, file: '2026-11-30 14.32.md' }])
+    expect(doc.sources).toEqual([{ n: 1, file: '2026-11-30 14.32.md', hash: 'sha256:x' }])
     expect(doc.flags.map((flag) => [flag.n, flag.tipo])).toEqual([
       [1, 'lacuna'],
       [2, 'possivel_erro'],
     ])
     expect(doc.body).toContain('[compensates instead of locking](#flag-1-lacuna)')
+  })
+
+  it('nota sem hash no frontmatter: arquivo quebrado, sem fontes', () => {
+    const doc = parseOrganized('---\ngenerated: x\nmodel: m\nnotes: [{"n":1,"file":"a.md"}]\n---\n\n## T\n\nCorpo.\n')
+    expect(doc.broken).toBe(true)
+    expect(doc.sources).toEqual([])
   })
 
   it('arquivo sem frontmatter abre inteiro, marcado como quebrado', () => {

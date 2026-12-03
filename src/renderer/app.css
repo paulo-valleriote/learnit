@@ -279,6 +279,9 @@ dialog [role='alert'] { overflow-wrap: anywhere; user-select: text; }
 .generate .done { margin: 0; color: var(--fraco); font-size: 12px; }
 .generate [role='alert'] { margin: 0; }
 .organized-body { display: flex; flex: 1; min-height: 0; }
+.organized .outdated { margin: 0 32px 8px; padding: 8px 12px; border-left: 3px solid var(--atencao-f); background: var(--sel); }
+.organized .outdated p, .organized .outdated ul { margin: 0; }
+.organized .outdated ul { padding-left: 18px; }
 .organized .document { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 16px 32px 32px; font-size: 15px; line-height: 1.65; }
 .organized .document > *, .organized .flags li > * { max-width: 68ch; }
 .organized .document h2 { margin: 24px 0 8px; padding: 0; font-size: 18px; color: inherit; }

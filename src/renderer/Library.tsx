@@ -71,6 +71,7 @@ export function Library({
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const run = useOrganizeRun()
+  const [outdated, setOutdated] = useState(false)
   const [deleting, setDeleting] = useState<'note' | 'subject'>()
   const [modelOpen, setModelOpen] = useState(false)
   // Versão organizada do Assunto no lugar da Nota aberta.
@@ -290,6 +291,14 @@ export function Library({
   }
 
   useEffect(() => window.learnit.onFolderChange(() => attempt(refresh)), [subject])
+
+  // Relê ao trocar de Nota ou de tela, e quando uma geração termina; a Nota editada só é conferida ao sair dela.
+  useEffect(() => {
+    if (!subject) return setOutdated(false)
+    void window.learnit
+      .getOrganized(subject)
+      .then((state) => setOutdated(!!state.outdated?.length), () => setOutdated(false))
+  }, [subject, notes, run, open, organized])
 
   useEffect(() => {
     guard.current = {
@@ -558,6 +567,7 @@ export function Library({
             <li>
               <button className="item" aria-current={organized} onClick={openOrganized}>
                 <span>Organized version</span>
+                {outdated && <small>Outdated</small>}
               </button>
             </li>
           )}

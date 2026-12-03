@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { OrganizeOutcome, OrganizeState } from '../shared/api'
-import { EN_TYPE_LABEL, ORGANIZE_MODEL, WORD_LIMIT } from '../shared/organized'
+import { EN_TYPE_LABEL, ORGANIZE_MODEL, WORD_LIMIT, type NoteChange } from '../shared/organized'
 import { ClaudeStatus } from './ClaudeStatus'
 import { MarkdownView } from './Markdown'
 import { message } from './message'
@@ -16,6 +16,20 @@ interface Props {
 }
 
 const openLink = (url: string) => void window.learnit.openLink(url).catch(() => {})
+
+const titleOf = (file: string) => file.replace(/\.md$/i, '')
+const changeText = (change: NoteChange) => {
+  switch (change.kind) {
+    case 'renamed':
+      return `Renamed: ${titleOf(change.from ?? '')} → ${titleOf(change.file)}`
+    case 'added':
+      return `Added: ${titleOf(change.file)}`
+    case 'removed':
+      return `Removed: ${titleOf(change.file)}`
+    case 'edited':
+      return `Edited: ${titleOf(change.file)}`
+  }
+}
 
 /** Número do aviso a partir do link `#flag-n-tipo` ou do elemento de um cartão. */
 const flagOf = (href: string | null) => {
@@ -153,6 +167,19 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
         )}
         {alert && <p role="alert">{alert}</p>}
       </div>
+
+      {doc && !!state?.outdated?.length && (
+        <aside className="outdated" aria-label="Outdated">
+          <p>
+            <strong>Outdated.</strong> The Notes changed after this version was organized. Organize again to update it.
+          </p>
+          <ul>
+            {state.outdated.map((change) => (
+              <li key={`${change.kind}-${change.file}`}>{changeText(change)}</li>
+            ))}
+          </ul>
+        </aside>
+      )}
 
       {doc ? (
         <div className="organized-body">

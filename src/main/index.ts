@@ -65,7 +65,8 @@ import { billedByApi, chronological, hashNote, ORGANIZE_MODEL, organizeBlock, or
 import { startJob } from './organize-job'
 import { OrganizeError, runOrganize } from './organize-call'
 import { organizeChecked } from './organize-run'
-import { commitOrganized, discardStaged, readOrganized, stageOrganized, sweepStaged } from './organized-file'
+import { commitOrganized, currentSources, discardStaged, readOrganized, stageOrganized, sweepStaged } from './organized-file'
+import { changesSince } from './outdated'
 import type { OrganizeOutcome, OrganizeState } from '../shared/api'
 import { WORD_LIMIT } from '../shared/organized'
 
@@ -376,6 +377,7 @@ function start(): void {
   }
   handle('organize:get', (subject): OrganizeState => {
     const name = text(subject)
+    const doc = readOrganized(root(), name)
     const infos = listNotes(root(), name)
     const readable = infos.filter((note) => !note.unreadable)
     const blocked = infos.find((note) => note.unreadable)
@@ -383,7 +385,9 @@ function start(): void {
       notes: infos.length,
       billedByKey: billedByApi(process.env),
       consented: settings.organizeConsent === true,
-      doc: readOrganized(root(), name),
+      doc,
+      // Só com a Versão lida por inteiro: quebrada, não há como comparar.
+      outdated: doc && !doc.broken ? changesSince(doc.sources, currentSources(root(), name)) : undefined,
       words: organizeBlock(readable.map((note) => ({ body: readNote(root(), name, note.file) }))).words,
       unreadable: blocked && { title: blocked.title, reason: blocked.unreadable! },
       pending: pending?.subject === name || undefined,

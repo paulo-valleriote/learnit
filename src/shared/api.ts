@@ -1,5 +1,5 @@
 import type { Theme } from './theme'
-import type { OrganizedDoc } from './organized'
+import type { NoteChange, OrganizedDoc } from './organized'
 
 export interface NoteInfo {
   file: string
@@ -52,6 +52,8 @@ export interface OrganizeState {
   words: number
   /** Nota ilegível no Assunto: bloqueia Organizar. */
   unreadable?: { title: string; reason: string }
+  /** Mudanças das Notas desde a geração; vazio ou ausente quando a Versão está em dia (ou não existe). */
+  outdated?: NoteChange[]
   /** Versão pronta que não entrou (a Lixeira falhou): "Try again" a salva sem gerar de novo. */
   pending?: boolean
   /** Outro Assunto tem a versão pronta sem entrar: Organizar fica parado até ela ser salva. */

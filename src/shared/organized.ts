@@ -15,12 +15,19 @@ export interface OrganizedFlag {
   markdown: string
 }
 
+/** O que mudou numa Nota desde a geração (spec, seção 7). `from` é o caminho antigo, em renomeação. */
+export interface NoteChange {
+  kind: 'added' | 'edited' | 'renamed' | 'removed'
+  file: string
+  from?: string
+}
+
 /** Versão organizada lida do arquivo. Tudo é não confiável: `broken` marca o que não pôde ser conferido. */
 export interface OrganizedDoc {
   generated?: string
   model?: string
-  /** Notas usadas, pelo número que o texto cita. */
-  sources: { n: number; file: string }[]
+  /** Notas usadas, pelo número que o texto cita; `hash` é o do conteúdo na geração. */
+  sources: { n: number; file: string; hash: string }[]
   body: string
   flags: OrganizedFlag[]
   broken?: true
