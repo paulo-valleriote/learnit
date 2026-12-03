@@ -97,8 +97,8 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
   const sends = `Sends ${count === 1 ? '1 Note' : `${count} Notes`} from ${subject} to Claude (${ORGANIZE_MODEL}).`
   const seconds = outcome ? `${outcome.seconds.toFixed(1)} s` : ''
   const usage = outcome && [
-    outcome.fiveHour !== undefined && `5-hour window ${outcome.fiveHour}%`,
-    outcome.sevenDay !== undefined && `7-day window ${outcome.sevenDay}%`,
+    outcome.fiveHour !== undefined && `5-hour window ${Math.round(outcome.fiveHour)}%`,
+    outcome.sevenDay !== undefined && `7-day window ${Math.round(outcome.sevenDay)}%`,
   ]
   const usageText = usage?.filter(Boolean).join(', ')
 
@@ -164,9 +164,10 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
         <h1 id="organize-privacy-title">Send notes to Anthropic?</h1>
         <p>
           Organize sends the {count === 1 ? '1 Note' : `${count} Notes`} of {subject}, with titles and dates, to Anthropic
-          through your Claude Code account. Training and how long they are kept depend on your settings at
-          claude.ai/settings/data-privacy-controls, which learn it cannot see. With an API key, Anthropic's API terms
-          apply and the call is billed to your API account.
+          through your Claude Code account. Training and retention depend on your setting at
+          claude.ai/settings/data-privacy-controls, which learn it cannot see: 5 years if training is on, 30 days if it is
+          off. With an API key or another API provider, that provider's terms apply and the call is billed to your API
+          account.
         </p>
         <form method="dialog" onSubmit={(event) => event.preventDefault()}>
           <button type="button" autoFocus onClick={() => dialog.current?.close()}>

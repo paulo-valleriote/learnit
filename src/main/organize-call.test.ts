@@ -20,7 +20,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const stream = (lines: unknown[]) => lines.map((line) => JSON.stringify(line)).join('\n')
 
 describe('parseStream', () => {
-  it('pega o resultado estruturado e o uso das janelas', () => {
+  it('pega o resultado estruturado, o uso das janelas (fração x 100) e o uso extra', () => {
     const out = parseStream(
       stream([
         { type: 'system', subtype: 'init' },
@@ -34,6 +34,24 @@ describe('parseStream', () => {
     expect(out).toEqual({ value: { idioma: 'pt-BR' }, usage: { fiveHour: 12, sevenDay: 3, overage: false } })
   })
 
+  it('fração vira percentual sem heurística; o que não é número finito >= 0 some', () => {
+    const windows = (five: unknown, seven: unknown) =>
+      parseStream(
+        stream([
+          { type: 'rate_limit_event', rate_limit_info: { unifiedWindows: { five_hour: { utilization: five }, seven_day: { utilization: seven } } } },
+          { type: 'result', is_error: false, structured_output: {} },
+        ]),
+      ).usage
+    expect(windows(1, 0.01)).toMatchObject({ fiveHour: 100, sevenDay: 1 })
+    expect(windows(-0.5, '0.3')).toMatchObject({ fiveHour: undefined, sevenDay: undefined })
+    expect(windows(NaN, 0.48).sevenDay).toBeCloseTo(48)
+  })
+
+  it('linha que não é JSON não derruba a chamada', () => {
+    const out = parseStream('aviso solto\n' + stream([{ type: 'result', is_error: false, structured_output: { a: 1 } }]))
+    expect(out.value).toEqual({ a: 1 })
+  })
+
   it('marca uso extra quando a resposta indica', () => {
     const out = parseStream(
       stream([
@@ -42,7 +60,6 @@ describe('parseStream', () => {
       ]),
     )
     expect(out.usage.overage).toBe(true)
-    expect(out.usage.sevenDay).toBeUndefined()
   })
 
   it('recusa resposta com erro, sem resultado ou fora de JSON', () => {

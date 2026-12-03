@@ -60,7 +60,8 @@ import { createLog, errorCode } from './log'
 import { initialWindow } from './window-bounds'
 import { createClaudeChecker } from './claude'
 import { claudeProgram } from './claude-command'
-import { checkOrganized, hashNote, ORGANIZE_MODEL, organizeInput, parseOrganized, renderOrganized } from './organize'
+import { billedByApi, checkOrganized, chronological, hashNote, ORGANIZE_MODEL, organizeInput, parseOrganized, renderOrganized } from './organize'
+import { startJob } from './organize-job'
 import { runOrganize } from './organize-call'
 import { readOrganized, writeOrganized } from './organized-file'
 import type { OrganizeOutcome, OrganizeState } from '../shared/api'
@@ -345,10 +346,11 @@ function start(): void {
     await claude.check()
   })
   // Organizar (spec, seção 8): uma geração por vez; o arquivo só é trocado quando a nova está pronta.
-  let organizing = false
+  // Uma geração por vez; o Assunto dela acompanha renomeação e exclusão feitas pelo app.
+  let job: ReturnType<typeof startJob> | undefined
   handle('organize:get', (subject): OrganizeState => ({
     notes: listNotes(root(), text(subject)).length,
-    billedByKey: Boolean(process.env.ANTHROPIC_API_KEY),
+    billedByKey: billedByApi(process.env),
     consented: settings.organizeConsent === true,
     doc: readOrganized(root(), text(subject)),
   }))
@@ -358,32 +360,36 @@ function start(): void {
   })
   handle('organize:run', async (subject): Promise<OrganizeOutcome> => {
     const name = text(subject)
-    if (organizing) throw new Error('Already organizing')
+    if (job) throw new Error('Already organizing')
     if (settings.organizeConsent !== true) throw new Error('Confirm the privacy notice first.')
     if ((await claude.get()).status !== 'ready') throw new Error('Claude Code is not ready.')
     // Da mais antiga para a mais nova; Nota ilegível bloqueia, porque não pode ficar de fora em silêncio.
-    const infos = listNotes(root(), name).reverse()
+    const infos = chronological(listNotes(root(), name))
     if (infos.length === 0) throw new Error('This subject has no notes yet.')
     const blocked = infos.find((note) => note.unreadable)
     if (blocked) throw new Error(`Not organized: "${blocked.title}" cannot be read (${blocked.unreadable}).`)
 
-    organizing = true
+    job = startJob(name)
     try {
       const notes = infos.map((note, index) => ({ n: index + 1, title: note.title, created: note.created, body: readNote(root(), name, note.file) }))
       const sources = notes.map((note, index) => ({ n: index + 1, file: infos[index]!.file, hash: hashNote(note.body) }))
       const call = await runOrganize({ program, env: process.env, input: organizeInput(name, notes) })
       const checked = checkOrganized(call.value, notes.length)
+      if (!checked.ok && checked.refusal) throw new Error(`Not organized: ${checked.refusal}`)
       if (!checked.ok) throw new Error(`Claude Code returned an invalid result (${checked.reason}).`)
+      // Renomeado pelo app: o resultado vai para o nome novo; excluído: nada é gravado.
+      const target = job.subject()
+      if (!target) throw new Error('The subject was deleted while organizing. Nothing was saved.')
       const content = renderOrganized({
         generated: new Date().toISOString(),
         model: ORGANIZE_MODEL,
         sources,
         result: checked.value,
       })
-      writeOrganized(root(), name, content)
+      writeOrganized(root(), target, content)
       return { doc: parseOrganized(content), seconds: call.seconds, ...call.usage }
     } finally {
-      organizing = false
+      job = undefined
     }
   })
   handle('mic:get', () => settings.microphone)
@@ -406,10 +412,17 @@ function start(): void {
 
   handleSync('notes:move', (subject, file, target) => moveNote(root(), text(subject), text(file), text(target)))
   handleSync('notes:discard', (subject, file) => discardNote(root(), text(subject), text(file)))
-  handleSync('subjects:rename', (subject, name) => renameSubject(root(), text(subject), text(name)))
+  handleSync('subjects:rename', (subject, name) => {
+    const renamed = renameSubject(root(), text(subject), text(name))
+    job?.renamed(text(subject), renamed)
+    return renamed
+  })
   const trash = (path: string) => shell.trashItem(path)
   handle('notes:delete', (subject, file) => deleteNote(root(), text(subject), text(file), trash))
-  handle('subjects:delete', (subject) => deleteSubject(root(), text(subject), trash))
+  handle('subjects:delete', async (subject) => {
+    await deleteSubject(root(), text(subject), trash)
+    job?.removed(text(subject))
+  })
 
   guard(session.defaultSession)
   protocol.handle(APP_SCHEME, serveApp)

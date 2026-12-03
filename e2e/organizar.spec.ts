@@ -32,6 +32,7 @@ test.beforeAll(async () => {
     output,
     JSON.stringify({
       idioma: 'pt-BR',
+      recusa: '',
       secoes: [{ titulo: 'Saga', markdown: 'Saga compensa em vez de travar.', fontes: [1, 2] }],
       avisos: [
         {

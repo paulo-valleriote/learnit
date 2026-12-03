@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -31,5 +31,22 @@ describe('Versão organizada no disco', () => {
     writeFileSync(file(), '')
     truncateSync(file(), 1024 * 1024 + 1)
     expect(readOrganized(root, 'Saga')?.broken).toBe(true)
+  })
+})
+
+describe('revisão da #39: Assunto sumido e links', () => {
+  it('não recria o Assunto sumido ao gravar', () => {
+    rmSync(join(root, 'Saga'), { recursive: true, force: true })
+    expect(() => writeOrganized(root, 'Saga', 'x')).toThrow()
+    expect(existsSync(join(root, 'Saga'))).toBe(false)
+  })
+
+  it('_generated que é link não é lido nem escrito', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'learnit-link-'))
+    symlinkSync(outside, join(root, 'Saga', '_generated'), 'dir')
+    expect(readOrganized(root, 'Saga')?.broken).toBe(true)
+    expect(() => writeOrganized(root, 'Saga', 'x')).toThrow()
+    expect(readdirSync(outside)).toEqual([])
+    rmSync(outside, { recursive: true, force: true })
   })
 })

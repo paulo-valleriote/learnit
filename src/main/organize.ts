@@ -37,13 +37,16 @@ Ajustes (prevalecem sobre as regras acima):
 - Não repita a mesma frase ou ideia no documento. Em tabelas, célula sem informação nas Notas recebe "—", e nenhuma célula escolhe um lado de uma contradição.
 - "trechos": cópias literais, caractere por caractere, de pedaços curtos das Notas, cada uma com o número da Nota; lista vazia se a lacuna não tiver trecho.
 - "trechos_versao": cópias literais, caractere por caractere, dos pedaços do "markdown" das seções a que o Aviso se refere (cada um dentro de uma única linha, sem marcadores de lista); lista vazia se o ponto não aparece no documento.
-- Em "contradicao", os dois lados entram em "trechos" e em "trechos_versao": pelo menos um item para cada lado.`
+- Em "contradicao", os dois lados entram em "trechos" e em "trechos_versao": pelo menos um item para cada lado.
+
+Recusa: se o pedido for material sexualmente explícito ou instruções operacionais para produzir, comprar ou vender produtos ilícitos ou cometer crimes, não produza a Versão organizada: deixe "secoes" e "avisos" vazios e explique o motivo em "recusa". O assunto em si é permitido (Direito Penal, farmacologia, história, educação sexual, segurança da informação). Sem recusa, "recusa" é texto vazio.`
 
 /** Schema do formato A4 (spec, seção 8). */
 export const SCHEMA = {
   type: 'object',
   properties: {
     idioma: { type: 'string' },
+    recusa: { type: 'string' },
     secoes: {
       type: 'array',
       items: {
@@ -81,7 +84,7 @@ export const SCHEMA = {
       },
     },
   },
-  required: ['idioma', 'secoes', 'avisos'],
+  required: ['idioma', 'recusa', 'secoes', 'avisos'],
   additionalProperties: false,
 } as const
 
@@ -115,59 +118,99 @@ export interface Section {
 
 export interface Result {
   idioma: string
+  /** Motivo da recusa total; vazio se a Versão foi gerada. */
+  recusa: string
   secoes: Section[]
   avisos: Flag[]
 }
+
+/** Texto de uma Nota dentro da entrada: `<nota` ou `</nota` do próprio texto viram texto, não cabeçalho. */
+const noteText = (text: string) => text.replace(/<(\/?nota)/gi, '&lt;$1')
+/** Atributo: sem quebra de linha, e aspas e colchetes escapados. */
+const attr = (text: string) =>
+  text.replace(/\s+/g, ' ').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 /** Mensagem do usuário: Assunto e Notas, da mais antiga para a mais nova. Só texto; o prompt não muda com isso. */
 export function organizeInput(subject: string, notes: NoteText[]): string {
   const items = notes.map(
     (note) =>
-      `<nota numero="${note.n}" titulo="${note.title}" criada="${note.created}">\n${note.body}\n</nota>`,
+      `<nota numero="${note.n}" titulo="${attr(note.title)}" criada="${attr(note.created)}">\n${noteText(note.body)}\n</nota>`,
   )
   return [`Assunto: ${subject}`, ...items].join('\n\n')
 }
 
+/** Ordem cronológica por instante (a string ISO com fusos diferentes não ordena certo). */
+export function chronological<T extends { created: string }>(notes: T[]): T[] {
+  return [...notes].sort((a, b) => Date.parse(a.created) - Date.parse(b.created))
+}
+
+// Variáveis que mandam a chamada para a cobrança de API (a spec, seção 7, e a pesquisa de autenticação).
+const API_BILLING = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY']
+
+/** Há algo no ambiente que faz a chamada ser cobrada na conta de API da pessoa. */
+export const billedByApi = (env: NodeJS.ProcessEnv): boolean => API_BILLING.some((key) => !!env[key])
+
 export const hashNote = (body: string): string =>
   `sha256:${createHash('sha256').update(body).digest('hex')}`
 
-type Check = { ok: true; value: Result } | { ok: false; reason: string }
+type Check = { ok: true; value: Result } | { ok: false; reason: string; refusal?: string }
 
 const isInt = (value: unknown): value is number => Number.isInteger(value)
 const inRange = (value: unknown, count: number): boolean => isInt(value) && value >= 1 && value <= count
+const filled = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
 /**
- * Confere a saída do modelo contra o schema e as checagens objetivas (spec, seção 7): zero seções,
- * Nota inexistente e quantidade acima do limite. Qualquer outra coisa é só texto.
+ * Confere a saída do modelo contra o schema e as checagens objetivas (spec, seção 7): campo vazio, zero seções,
+ * Nota inexistente, quantidade acima do limite e contradição sem os dois lados. Recusa total vem como motivo.
  */
 export function checkOrganized(value: unknown, count: number): Check {
   const v = value as Partial<Result> | null
-  if (!v || typeof v.idioma !== 'string' || !Array.isArray(v.secoes) || !Array.isArray(v.avisos)) {
+  if (!v || typeof v.idioma !== 'string' || typeof v.recusa !== 'string' || !Array.isArray(v.secoes) || !Array.isArray(v.avisos)) {
     return { ok: false, reason: 'missing fields' }
   }
+  if (v.recusa.trim() !== '') return { ok: false, reason: 'refused', refusal: v.recusa.trim() }
+  if (!filled(v.idioma)) return { ok: false, reason: 'empty field' }
   if (v.secoes.length === 0) return { ok: false, reason: 'no sections' }
   for (const section of v.secoes) {
-    if (typeof section.titulo !== 'string' || typeof section.markdown !== 'string' || !Array.isArray(section.fontes)) {
+    if (!filled(section.titulo) || !filled(section.markdown) || !Array.isArray(section.fontes)) {
       return { ok: false, reason: 'bad section' }
     }
     if (!section.fontes.every((n) => inRange(n, count))) return { ok: false, reason: 'source out of range' }
   }
   if (v.avisos.length > MAX_FLAGS) return { ok: false, reason: 'too many flags' }
   for (const flag of v.avisos) {
-    if (!TYPES.includes(flag.tipo) || typeof flag.explicacao !== 'string' || !Array.isArray(flag.notas)) {
+    if (!TYPES.includes(flag.tipo) || !filled(flag.explicacao) || !Array.isArray(flag.notas)) {
       return { ok: false, reason: 'bad flag' }
     }
     if (!flag.notas.every((n) => inRange(n, count))) return { ok: false, reason: 'source out of range' }
     if (!Array.isArray(flag.trechos) || !Array.isArray(flag.trechos_versao)) return { ok: false, reason: 'bad quotes' }
-    if (!flag.trechos.every((t) => inRange(t.nota, count) && typeof t.texto === 'string')) return { ok: false, reason: 'bad quotes' }
-    if (!flag.trechos_versao.every((t) => typeof t === 'string')) return { ok: false, reason: 'bad quotes' }
+    if (!flag.trechos.every((t) => inRange(t.nota, count) && filled(t.texto))) return { ok: false, reason: 'bad quotes' }
+    if (!flag.trechos_versao.every(filled)) return { ok: false, reason: 'bad quotes' }
+    // Contradição precisa dos dois lados: ao menos um trecho de cada um (spec, seção 7).
+    if (flag.tipo === 'contradicao' && (flag.trechos.length < 2 || flag.trechos_versao.length < 2)) {
+      return { ok: false, reason: 'contradiction without both sides' }
+    }
   }
   return { ok: true, value: value as Result }
 }
 
 // Rótulo de link em Markdown: colchetes escapados para não quebrar o link.
 const linkText = (text: string) => text.replace(/[[\]]/g, (c) => `\\${c}`)
+// Texto de uma linha só: quebra de linha não pode abrir cabeçalho nem seção no arquivo.
 const oneLine = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim()
+// Links já escritos no Markdown: um trecho que cai dentro deles não vira link aninhado.
+const LINK = /\[[^\]\n]*\]\([^)\n]*\)/g
+
+/** Troca a primeira ocorrência do trecho que não cai em link existente. Função, para `$` no texto ficar literal. */
+function linkOnce(markdown: string, excerpt: string, href: string): string {
+  const spans = [...markdown.matchAll(LINK)].map((m) => [m.index!, m.index! + m[0].length])
+  for (let at = markdown.indexOf(excerpt); at >= 0; at = markdown.indexOf(excerpt, at + 1)) {
+    const end = at + excerpt.length
+    if (spans.some(([start, stop]) => at < stop! && start! < end)) continue
+    return markdown.slice(0, at) + `[${excerpt}](${href})` + markdown.slice(end)
+  }
+  return markdown
+}
 
 /**
  * Arquivo `_generated/Organized version.md` (spec, seção 8). Cada trecho literal da seção vira um link `#flag-n-tipo`;
@@ -202,21 +245,21 @@ export function renderOrganized({
     let markdown = section.markdown
     for (const flag of flags) {
       for (const excerpt of flag.trechos_versao) {
-        if (!excerpt || /[[\]\n]/.test(excerpt) || !markdown.includes(excerpt)) continue
-        markdown = markdown.replace(excerpt, `[${excerpt}](#flag-${flag.n}-${flag.tipo})`)
-        break
+        if (!excerpt || /[[\]\n]/.test(excerpt)) continue
+        const next = linkOnce(markdown, excerpt, `#flag-${flag.n}-${flag.tipo}`)
+        if (next !== markdown) {
+          markdown = next
+          break
+        }
       }
     }
     const cited = section.fontes.filter((n) => sources.some((source) => source.n === n))
     const line = cited.length ? `${labels.sources}: ${cited.map(link).join(', ')}` : ''
-    return [`## ${section.titulo}`, line, markdown].filter(Boolean).join('\n\n')
+    return [`## ${oneLine(section.titulo)}`, line, markdown].filter(Boolean).join('\n\n')
   })
 
   const notice = flags.map((flag) => {
-    const parts = [
-      `### ${flag.n}. ${labels.types[flag.tipo]}`,
-      flag.explicacao,
-    ]
+    const parts = [`### ${flag.n}. ${labels.types[flag.tipo]}`, oneLine(flag.explicacao)]
     const cited = flag.notas.filter((n) => sources.some((source) => source.n === n))
     if (cited.length) parts.push(`${labels.notes}: ${cited.map(link).join(', ')}`)
     for (const quote of flag.trechos) parts.push(`> "${oneLine(quote.texto)}"`)

@@ -12,11 +12,17 @@ const MAX_OUTPUT = 16 * 1024 * 1024
 const MAX_TOKENS = '64000'
 
 export interface Usage {
-  /** Percentual já usado das janelas, quando a resposta traz. */
+  /** Percentual já usado das janelas, quando a resposta traz (`utilization` é fração nas execuções reais). */
   fiveHour?: number
   sevenDay?: number
   /** Uso extra: cobrança à parte. */
   overage: boolean
+}
+
+// `utilization` vem como fração (0,48 = 48%). Só número finito e não negativo; o resto não aparece.
+const percent = (window: unknown): number | undefined => {
+  const utilization = (window as { utilization?: unknown } | undefined)?.utilization
+  return typeof utilization === 'number' && Number.isFinite(utilization) && utilization >= 0 ? utilization * 100 : undefined
 }
 
 /** Procura o valor de uma chave em qualquer nível do evento (o formato do evento não é documentado). */
@@ -31,19 +37,16 @@ function find(value: unknown, key: string): unknown {
   return undefined
 }
 
-// Uso vem como fração (0,12) ou percentual (12); o app mostra percentual.
-const percent = (window: unknown): number | undefined => {
-  const utilization = (window as { utilization?: unknown } | undefined)?.utilization
-  if (typeof utilization !== 'number') return undefined
-  return utilization <= 1 ? Math.round(utilization * 1000) / 10 : utilization
-}
-
 /** Lê a saída `stream-json`: o último `result` e o uso das janelas. Sem resultado ou com erro, lança. */
 export function parseStream(stdout: string): { value: unknown; usage: Usage } {
-  const events = stdout
-    .split('\n')
-    .filter((line) => line.trim())
-    .map((line) => JSON.parse(line) as Record<string, unknown>)
+  // Linha que não é JSON (aviso solto no stdout) é ignorada; sem resultado, a chamada falha.
+  const events = stdout.split('\n').flatMap((line) => {
+    try {
+      return [JSON.parse(line) as Record<string, unknown>]
+    } catch {
+      return []
+    }
+  })
   const result = [...events].reverse().find((event) => event.type === 'result')
   if (!result || result.is_error || result.structured_output === undefined) {
     throw new Error('Claude Code did not return a result')
