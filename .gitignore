@@ -5,7 +5,9 @@
 .scratch/v1/prototipo-fluxo/
 .scratch/v1/prototipo-slides/
 .scratch/v1/prototipo-visual/
-.impeccable/
+
+# Impeccable: PRODUCT.md, DESIGN.md e .impeccable/ são commitados; só o config local fica na máquina
+.impeccable/config.local.json
 
 __pycache__/
 

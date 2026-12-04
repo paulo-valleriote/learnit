@@ -1,0 +1,501 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T11:40:55Z",
+  "title": "Design System: learn it",
+  "extensions": {
+    "colorMeta": {
+      "base": {
+        "role": "neutral",
+        "displayName": "Névoa da janela",
+        "canonical": "#e9edf7",
+        "dark": "#0e121e",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232529",
+          "#3f4249",
+          "#5e6169",
+          "#7f828b",
+          "#a2a5ad",
+          "#c7c9cf",
+          "#edeef0"
+        ]
+      },
+      "coluna": {
+        "role": "neutral",
+        "displayName": "Névoa clara",
+        "canonical": "#f2f4fb",
+        "dark": "#141927",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242528",
+          "#404246",
+          "#5f6167",
+          "#808288",
+          "#a3a5aa",
+          "#c8c9cd",
+          "#eeeef0"
+        ]
+      },
+      "folha": {
+        "role": "neutral",
+        "displayName": "Papel do documento",
+        "canonical": "#fbfcfe",
+        "dark": "#1a202f",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#a4a5a6",
+          "#c8c9ca",
+          "#eeeeef"
+        ]
+      },
+      "elevado": {
+        "role": "neutral",
+        "displayName": "Branco elevado",
+        "canonical": "#ffffff",
+        "dark": "#252c3e",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Azul-noite de texto",
+        "canonical": "#1b2541",
+        "dark": "#e4e8f0",
+        "tonalRamp": [
+          "#090b10",
+          "#1e2535",
+          "#37415b",
+          "#546080",
+          "#7482a3",
+          "#98a5c3",
+          "#c0c9df",
+          "#ebeef6"
+        ]
+      },
+      "fraco": {
+        "role": "neutral",
+        "displayName": "Ardósia de apoio",
+        "canonical": "#535d76",
+        "dark": "#a9b1c5",
+        "tonalRamp": [
+          "#090b0f",
+          "#202532",
+          "#3a4256",
+          "#57617a",
+          "#77829c",
+          "#9ba5bd",
+          "#c2c9da",
+          "#eceef5"
+        ]
+      },
+      "linha": {
+        "role": "neutral",
+        "displayName": "Cinza de divisória",
+        "canonical": "#d6dbe6",
+        "dark": "#333a4d",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#23252a",
+          "#3f424a",
+          "#5d616b",
+          "#7e828c",
+          "#a1a5ae",
+          "#c6c9d0",
+          "#edeef1"
+        ]
+      },
+      "borda": {
+        "role": "neutral",
+        "displayName": "Cinza-aço de borda",
+        "canonical": "#79839c",
+        "dark": "#7c869f",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#202531",
+          "#3a4255",
+          "#586178",
+          "#78829b",
+          "#9ca5bb",
+          "#c2c9d9",
+          "#eceef4"
+        ]
+      },
+      "acao": {
+        "role": "primary",
+        "displayName": "Azul-tinta",
+        "canonical": "#2d48c0",
+        "dark": "#4566d9",
+        "tonalRamp": [
+          "#050a1c",
+          "#0f1c5b",
+          "#1f3496",
+          "#3553c9",
+          "#5377f1",
+          "#7fa0ff",
+          "#b3c8fd",
+          "#e8eefe"
+        ]
+      },
+      "acao-tinta": {
+        "role": "on-primary",
+        "displayName": "Branco sobre azul-tinta",
+        "canonical": "#ffffff",
+        "dark": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "acao-texto": {
+        "role": "accent",
+        "displayName": "Azul de foco",
+        "canonical": "#2d48c0",
+        "dark": "#a2bcff",
+        "tonalRamp": [
+          "#050a1c",
+          "#0f1c5b",
+          "#1f3496",
+          "#3553c9",
+          "#5377f1",
+          "#7fa0ff",
+          "#b3c8fd",
+          "#e8eefe"
+        ]
+      },
+      "sel": {
+        "role": "secondary",
+        "displayName": "Azul de seleção",
+        "canonical": "#d7e3ff",
+        "dark": "#2c3d6c",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#202531",
+          "#3a4255",
+          "#576178",
+          "#78829b",
+          "#9ba5bb",
+          "#c2c9d9",
+          "#eceef4"
+        ]
+      },
+      "sel-tinta": {
+        "role": "on-secondary",
+        "displayName": "Azul-noite sobre seleção",
+        "canonical": "#1b2541",
+        "dark": "#e4e8f0",
+        "tonalRamp": [
+          "#090b10",
+          "#1e2535",
+          "#37415b",
+          "#546080",
+          "#7482a3",
+          "#98a5c3",
+          "#c0c9df",
+          "#ebeef6"
+        ]
+      },
+      "perigo": {
+        "role": "danger",
+        "displayName": "Vermelho de alerta",
+        "canonical": "#be2517",
+        "dark": "#f8907f",
+        "tonalRamp": [
+          "#190403",
+          "#4b0602",
+          "#7d1007",
+          "#b31b0e",
+          "#dc4837",
+          "#fa7865",
+          "#feb4a7",
+          "#ffe9e5"
+        ]
+      },
+      "perigo-tinta": {
+        "role": "on-danger",
+        "displayName": "Branco sobre vermelho",
+        "canonical": "#ffffff",
+        "dark": "#230704",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "atencao-f": {
+        "role": "flag",
+        "displayName": "Âmbar pálido",
+        "canonical": "#fee5b0",
+        "dark": "#4f3815",
+        "tonalRamp": [
+          "#0e0b05",
+          "#2f2309",
+          "#513f16",
+          "#745e2d",
+          "#967f4e",
+          "#b7a378",
+          "#d6c8a9",
+          "#f3eee3"
+        ]
+      },
+      "erro-f": {
+        "role": "flag",
+        "displayName": "Framboesa de possível erro",
+        "canonical": "#b82d67",
+        "dark": "#f696b4",
+        "tonalRamp": [
+          "#17040a",
+          "#480423",
+          "#790b3e",
+          "#aa205c",
+          "#d2497d",
+          "#f178a0",
+          "#fdafc6",
+          "#ffe8ed"
+        ]
+      },
+      "contra-f": {
+        "role": "flag",
+        "displayName": "Ameixa de contradição",
+        "canonical": "#7a41af",
+        "dark": "#c8a5f0",
+        "tonalRamp": [
+          "#0f0717",
+          "#31124c",
+          "#54247e",
+          "#7840ac",
+          "#9a63d2",
+          "#ba8cee",
+          "#d8b9ff",
+          "#f3eafe"
+        ]
+      },
+      "lacuna-f": {
+        "role": "flag",
+        "displayName": "Petróleo de lacuna",
+        "canonical": "#046f87",
+        "dark": "#74cde2",
+        "tonalRamp": [
+          "#030d11",
+          "#012a35",
+          "#024a5b",
+          "#046c84",
+          "#398fa7",
+          "#6bb1c7",
+          "#a3d2e2",
+          "#e1f2f7"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Título de Nota",
+        "purpose": "Título editável da Nota (input.note-title). Só ele usa este papel."
+      },
+      "headline": {
+        "displayName": "Título de diálogo e de tela",
+        "purpose": "h1 de diálogos e telas de primeiro uso e de pasta indisponível."
+      },
+      "title": {
+        "displayName": "Título de seção",
+        "purpose": "h2 dentro do documento da Versão organizada."
+      },
+      "body": {
+        "displayName": "Texto de leitura",
+        "purpose": "Nota e documento. Até 68ch, entrelinha 1,65."
+      },
+      "ui": {
+        "displayName": "Interface",
+        "purpose": "Botões, itens, campos e menus. Entrelinha 1,45."
+      },
+      "label": {
+        "displayName": "Metadado",
+        "purpose": "Datas, contagens de Avisos, texto de apoio de menu."
+      },
+      "code": {
+        "displayName": "Código",
+        "purpose": "Caminhos de pasta e comandos do Claude Code."
+      }
+    },
+    "shadows": [
+      {
+        "name": "flutuante",
+        "value": "0 8px 24px rgb(0 0 0 / 18%)",
+        "purpose": "Menu de Move e gavetas: superfícies que flutuam. Único uso de sombra no app."
+      }
+    ],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "flags-drawer",
+        "value": "1180px",
+        "purpose": "Abaixo disto, os Avisos viram gaveta."
+      },
+      {
+        "name": "subjects-drawer",
+        "value": "900px",
+        "purpose": "Abaixo disto, os Assuntos viram gaveta."
+      },
+      {
+        "name": "notes-drawer",
+        "value": "720px",
+        "purpose": "Abaixo disto, as Notas viram gaveta."
+      }
+    ],
+    "dimensions": {
+      "titlebar": "36px",
+      "bottomBar": "40px",
+      "subjectsColumn": "200px",
+      "notesColumn": "268px",
+      "flagsColumn": "288px",
+      "control": "32px",
+      "radius": "6px",
+      "radiusLarge": "10px"
+    }
+  },
+  "components": [
+    {
+      "name": "Botão padrão",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Ação comum, como \"+ Note\" e \"Choose another folder\".",
+      "html": "<button class=\"ds-btn\">+ Note</button>",
+      "css": ".ds-btn { height: var(--controle); padding: 0 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--elevado); color: var(--tinta); font: inherit; cursor: default; } .ds-btn:hover { background: color-mix(in srgb, var(--tinta) 8%, var(--elevado)); } .ds-btn:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; } .ds-btn:disabled { opacity: 0.5; }"
+    },
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A ação que confirma: Organize, Generate slides, Continue.",
+      "html": "<button class=\"ds-btn-primary\">Organize</button>",
+      "css": ".ds-btn-primary { height: var(--controle); padding: 0 12px; border: 1px solid var(--acao); border-radius: var(--raio); background: var(--acao); color: var(--acao-tinta); font: 600 14px/1.45 var(--f-texto); cursor: default; } .ds-btn-primary:hover { filter: brightness(1.08); } .ds-btn-primary:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; } .ds-btn-primary:disabled { opacity: 0.5; }"
+    },
+    {
+      "name": "Botão de perigo",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Só para confirmar exclusão ou fechamento que perde texto.",
+      "html": "<button class=\"ds-btn-danger\">Delete</button>",
+      "css": ".ds-btn-danger { height: var(--controle); padding: 0 12px; border: 1px solid var(--perigo); border-radius: var(--raio); background: var(--perigo); color: var(--perigo-tinta); font: 600 14px/1.45 var(--f-texto); cursor: default; } .ds-btn-danger:hover { filter: brightness(1.08); } .ds-btn-danger:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; }"
+    },
+    {
+      "name": "Botão discreto",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Ação de cabeçalho ou de barra, como \"+ Subject\".",
+      "html": "<button class=\"ds-btn-quiet\">+ Subject</button>",
+      "css": ".ds-btn-quiet { height: var(--controle); padding: 0 12px; border: 1px solid transparent; border-radius: var(--raio); background: none; color: var(--tinta); font: inherit; cursor: default; } .ds-btn-quiet:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); } .ds-btn-quiet:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; }"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "Campos de uma linha: nome de Assunto, título de Nota ao renomear.",
+      "html": "<input class=\"ds-input\" aria-label=\"Subject name\" value=\"Biology\" />",
+      "css": ".ds-input { box-sizing: border-box; width: 100%; height: var(--controle); padding: 0 8px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--elevado); color: var(--tinta); font: inherit; } .ds-input:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; }"
+    },
+    {
+      "name": "Item selecionado",
+      "kind": "nav",
+      "refersTo": "item-selected",
+      "description": "Linha de Assunto, Nota ou entrada fixa, com a barra de seleção à esquerda.",
+      "html": "<button class=\"ds-item\" aria-current=\"true\"><span>Organized version</span><small>2 flags</small></button>",
+      "css": ".ds-item { position: relative; display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: var(--controle); padding: 4px 8px; border: 1px solid transparent; border-radius: var(--raio); background: none; color: var(--tinta); font: inherit; text-align: left; cursor: default; } .ds-item small { color: var(--fraco); font-size: 12px; } .ds-item:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); } .ds-item[aria-current='true'] { background: var(--sel); color: var(--sel-tinta); } .ds-item[aria-current='true'] small { color: inherit; } .ds-item[aria-current='true']::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--acao-texto); }"
+    },
+    {
+      "name": "Cartão de Aviso",
+      "kind": "card",
+      "refersTo": "flag-card",
+      "description": "Um Aviso, com número, nome do tipo na cor do tipo e texto. Aceso fica com borda de foco.",
+      "html": "<article class=\"ds-flag contradicao\"><strong>2. Contradiction</strong><p>The Notes disagree on the boiling point.</p></article>",
+      "css": ".ds-flag { margin: 0 0 8px; padding: 12px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); color: var(--tinta); } .ds-flag strong { display: block; margin-bottom: 4px; color: var(--erro-f); } .ds-flag.possivel_erro strong { color: var(--erro-f); } .ds-flag.contradicao strong { color: var(--contra-f); } .ds-flag.lacuna strong { color: var(--lacuna-f); } .ds-flag p { margin: 0; font-size: 13px; } .ds-flag.on { border-color: var(--acao-texto); }"
+    },
+    {
+      "name": "Diálogo",
+      "kind": "custom",
+      "refersTo": "dialog",
+      "description": "Confirmação modal. Título em h1, texto, botões à direita; o foco inicial vai ao botão seguro.",
+      "html": "<dialog class=\"ds-dialog\" open><h1>Delete “Biology”?</h1><p>The note goes to the Recycle Bin.</p></dialog>",
+      "css": ".ds-dialog { box-sizing: border-box; width: min(400px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); color: var(--tinta); } .ds-dialog h1 { margin: 0; font: 700 20px/1.25 var(--f-titulo); } .ds-dialog p { margin: 12px 0 16px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A pasta comum",
+    "overview": "O learn it é uma pasta de arquivos comuns que sabe ler. Cada Assunto é uma pasta, e cada Nota é um arquivo Markdown com o título como nome. A interface respeita essa origem: a lista de Assuntos e Notas lê como um explorador de arquivos, sem ornamento, e o que está pendente aparece como texto, não como enfeite.\n\nO tom é editorial de leitura. A Nota é a protagonista: ela fica sobre a folha mais clara da coluna de trabalho, com texto de 15 px, entrelinha de 1,65 e até 68 caracteres por linha. Os controles recuam para sair do caminho da leitura: bordas finas, altura fixa de 32 px e um único azul de ação.\n\nTrês rejeições estão confirmadas. O learn it não parece um chat com IA, porque a IA é uma ação pontual e explícita, não uma conversa. Também não parece uma landing page com gradiente e chamada grande, nem um painel de métricas com cartões e gráficos. Antes do primeiro envio das Notas à IA, o app mostra a privacidade.",
+    "keyCharacteristics": [
+      "Pasta de arquivos: Assuntos e Notas são pastas e arquivos; nada fica escondido num banco.",
+      "Leitura primeiro: o documento sobre a folha, em 15 px, com medida de 68ch.",
+      "Controles discretos: 32 px de altura, borda `borda`, raio de 6 px, um botão preenchido por ação confirmada.",
+      "Profundidade por tom: superfícies se separam pela cor; sombra só em superfície que flutua.",
+      "Avisos marcados por forma e rótulo, nunca só por cor."
+    ],
+    "rules": [
+      {
+        "name": "The One Fill Rule",
+        "body": "Botão preenchido é reservado à ação que confirma: `acao` para avançar ou gerar, `perigo` para excluir ou fechar perdendo algo. Todo o resto é contornado ou discreto.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Marks Rule",
+        "body": "Cada tipo de Aviso tem sua cor, seu sublinhado (ondulado, duplo ou tracejado) e seu nome escrito. Nenhum tipo é lido só pela cor.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reading Measure Rule",
+        "body": "Texto para ler fica em 15 px, com entrelinha de 1,65 e no máximo 68 caracteres por linha. Controles ficam em 14 px.",
+        "section": "typography"
+      },
+      {
+        "name": "The Floating Only Rule",
+        "body": "Sombra só em superfície que flutua por cima do conteúdo. Cartões, botões e campos se separam por tom e borda.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Sheet Rule",
+        "body": "Texto de leitura fica sobre `folha`, nunca sobre `coluna` ou `elevado`.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do usar `folha` como fundo de todo texto de leitura: Nota, documento da Versão organizada e primeiro uso.",
+      "Do manter o texto de leitura em 15 px, com entrelinha de 1,65 e até 68ch por linha (The Reading Measure Rule).",
+      "Do marcar cada tipo de Aviso com cor, sublinhado e nome escrito (The Three Marks Rule).",
+      "Do reservar `acao` e `perigo` para o botão que confirma. Todo o resto é contornado ou discreto (The One Fill Rule).",
+      "Do dar `aria-label` e `title` a todo botão só com ícone.",
+      "Do usar `acao-texto` para foco, links de fonte, cursor e marca de inserção.",
+      "Do manter os espaços em múltiplos de 4 px."
+    ],
+    "donts": [
+      "Don't sombrear cartões, botões ou campos (The Floating Only Rule). A sombra em cartões é decisão em aberto, ver Elevation & Depth.",
+      "Don't pôr texto de leitura sobre `coluna` ou `elevado` (The Sheet Rule).",
+      "Don't marcar um tipo de Aviso só com cor.",
+      "Don't repetir o `brightness(1.08)` do hover de `acao` sem checar o tema escuro: é a lacuna de contraste de 4,45:1.",
+      "Don't usar `perigo` fora de alerta e de ação destrutiva.",
+      "Don't criar cor nova. A paleta são os 24 tokens de `tokens.css`; os cinco sem uso não são ponto de partida.",
+      "Don't pôr chat, painel de métricas, hero com gradiente ou chamada grande de marketing. São as três rejeições confirmadas.",
+      "Don't usar `#000` fora da apresentação em tela cheia."
+    ]
+  }
+}
