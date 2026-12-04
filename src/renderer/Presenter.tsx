@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { slideText } from './slideText'
 
 interface Props {
   /** Páginas já conferidas pelo processo principal; slides inválidos não chegam aqui. */
@@ -79,6 +80,9 @@ export function Presenter({ pages, onExit, onError }: Props) {
   }, [])
 
   const last = pages.length - 1
+  // Preenchido depois de montar: região viva que já nasce com texto não é anunciada.
+  const [text, setText] = useState('')
+  useEffect(() => setText(`Slide ${index + 1} of ${pages.length}. ${slideText(pages[index]!)}`), [index, pages])
   return (
     <dialog
       ref={dialog}
@@ -90,6 +94,10 @@ export function Presenter({ pages, onExit, onError }: Props) {
       onClick={() => setIndex((i) => Math.min(i + 1, last))}
     >
       <img src={picture(pages[index]!)} alt={`Slide ${index + 1} of ${pages.length}`} />
+      {/* Anuncia o conteúdo a cada troca de página. */}
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {text}
+      </p>
     </dialog>
   )
 }

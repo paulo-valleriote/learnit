@@ -608,6 +608,7 @@ export function Library({
         </ul>
       </section>
       <main className="sheet">
+        <h1 className="sr-only">Your notes</h1>
         {(drawers.subjects || drawers.notes) && (
           <div className="drawer-tools" role="toolbar" aria-label="Drawers">
             {drawers.subjects && (
@@ -634,7 +635,7 @@ export function Library({
               <span className="icon icon-move" aria-hidden="true" />
               <span className="label">Move</span>
             </button>
-            <div id="move-menu" className="menu" popover="auto" aria-label="Move to">
+            <div id="move-menu" className="menu" popover="auto" role="group" aria-label="Move to">
               <p>Move to</p>
               {others.map((name) => (
                 <button

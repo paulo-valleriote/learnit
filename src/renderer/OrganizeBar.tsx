@@ -22,9 +22,13 @@ export function OrganizeBar({ run, onBack }: Props) {
   const cancel = () => void window.learnit.cancelOrganize().catch((reason) => setError(message(reason)))
 
   return (
-    <div className="bottom-bar" role="status">
+    <div className="bottom-bar">
       <span>
-        {run.kind === 'slides' ? 'Generating slides for' : 'Organizing'} {run.subject}… {clock(Math.max(0, Math.floor((now - run.started) / 1000)))}
+        {/* Só a frase é anunciada; o relógio muda a cada segundo e fica fora da região viva. */}
+        <span role="status">
+          {run.kind === 'slides' ? 'Generating slides for' : 'Organizing'} {run.subject}…
+        </span>{' '}
+        {clock(Math.max(0, Math.floor((now - run.started) / 1000)))}
       </span>
       <button onClick={() => onBack(run.subject, run.kind)}>{run.kind === 'slides' ? 'Back to Slides' : 'Back to Organized version'}</button>
       <button onClick={cancel}>Cancel</button>

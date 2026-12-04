@@ -4,6 +4,7 @@ import type { SlidePages } from '../shared/api'
 import type { SlidesDoc } from '../shared/slides'
 import { GenerationPanel, OutdatedNotice, titleOf, useGeneration } from './GenerationPanel'
 import { Presenter } from './Presenter'
+import { slideText } from './slideText'
 
 interface Props {
   subject: string
@@ -112,9 +113,18 @@ export function SlidesView({ subject, onOpenNote }: Props) {
             {doc.slides.map((slide, index) => (
               <li key={slide.file} className={slide.invalid ? 'slide invalid' : 'slide'}>
                 {slide.svg ? (
-                  <img src={picture(slide.svg)} alt={`Slide ${index + 1}: ${slide.titulo}`} />
+                  <img
+                    src={picture(slide.svg)}
+                    alt={`Slide ${index + 1}: ${slide.titulo}`}
+                    aria-describedby={`slide-text-${index}`}
+                  />
                 ) : (
                   <p className="invalid-card">Invalid slide</p>
+                )}
+                {slide.svg && (
+                  <p id={`slide-text-${index}`} className="sr-only">
+                    {slideText(slide.svg)}
+                  </p>
                 )}
                 <p className="caption">
                   {index + 1}. {TYPE_NAME[slide.tipo]}: {slide.titulo}

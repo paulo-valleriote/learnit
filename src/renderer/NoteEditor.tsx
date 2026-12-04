@@ -290,6 +290,7 @@ export function NoteEditor({ subject, note, body, fresh, marking, handle, onRena
       <textarea
         ref={area}
         aria-label="Note text"
+        placeholder="Write here, or press Ctrl+D to dictate."
         value={text}
         autoFocus={fresh}
         onChange={(event) => type(event.target.value)}
