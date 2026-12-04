@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { EN_TYPE_LABEL, type OrganizedDoc } from '../shared/organized'
 import { GenerationPanel, OutdatedNotice, useGeneration } from './GenerationPanel'
 import { MarkdownView } from './Markdown'
@@ -25,17 +25,23 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
   // Aviso aceso: o trecho e o cartão acendem juntos.
   const [active, setActive] = useState<number>()
   const doc = gen.state?.doc
+  const section = useRef<HTMLElement>(null)
+  // O trecho aceso é marcado direto no DOM: passar o `active` ao Markdown refaria o documento inteiro a cada hover.
+  useEffect(() => {
+    for (const anchor of section.current?.querySelectorAll('a.flag') ?? [])
+      anchor.classList.toggle('on', flagOf(anchor.getAttribute('href')) === active)
+  })
   const sourceFile = (n: number) => doc?.sources.find((source) => source.n === n)?.file
 
-  // Passar pelo trecho ou pelo cartão acende os dois; clicar numa fonte abre a Nota.
-  const onMouseOver = (event: MouseEvent<HTMLElement>) => {
+  // Passar o mouse ou o foco pelo trecho ou pelo cartão acende os dois; clicar numa fonte abre a Nota.
+  const highlight = (event: SyntheticEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
     const card = target.closest<HTMLElement>('[data-flag]')
     if (card) return setActive(Number(card.dataset.flag))
     const anchor = target.closest('a')
     setActive(flagOf(anchor?.getAttribute('href') ?? null))
   }
-  const onClick = (event: MouseEvent<HTMLElement>) => {
+  const onClick = (event: SyntheticEvent<HTMLElement>) => {
     const anchor = (event.target as HTMLElement).closest('a')
     const href = anchor?.getAttribute('href') ?? ''
     const source = /^#source-(\d+)$/.exec(href)
@@ -46,11 +52,21 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
     }
     // No trecho, com a gaveta de Avisos fechada, ela abre.
     const inDrawer = (event.target as HTMLElement).closest('#flags-drawer')
-    if (flagOf(href) && flagsDrawer && !inDrawer) document.getElementById('flags-drawer')?.showPopover()
+    const flag = flagOf(href)
+    if (!flag || inDrawer) return
+    if (flagsDrawer) document.getElementById('flags-drawer')?.showPopover()
+    section.current?.querySelector(`[data-flag="${flag}"]`)?.scrollIntoView({ block: 'nearest' })
   }
 
   return (
-    <section className="organized" aria-label="Organized version" onMouseOver={onMouseOver} onClick={onClick}>
+    <section
+      ref={section}
+      className="organized"
+      aria-label="Organized version"
+      onMouseOver={highlight}
+      onFocus={highlight}
+      onClick={onClick}
+    >
       <GenerationPanel
         gen={gen}
         subject={subject}
@@ -61,7 +77,7 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
       {doc ? (
         <div className="organized-body">
           <div className="document">
-            <MarkdownView text={doc.body} onOpen={openLink} active={active} />
+            <MarkdownView text={doc.body} onOpen={openLink} />
           </div>
           <aside
             id="flags-drawer"
@@ -77,7 +93,7 @@ export function OrganizedView({ subject, flagsDrawer, onOpenNote }: Props) {
                   <strong>
                     {flag.n}. {flag.tipo ? EN_TYPE_LABEL[flag.tipo] : 'Flag'}
                   </strong>
-                  <MarkdownView text={flag.markdown} onOpen={openLink} active={active} />
+                  <MarkdownView text={flag.markdown} onOpen={openLink} />
                 </li>
               ))}
             </ol>

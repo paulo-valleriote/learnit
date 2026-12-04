@@ -517,8 +517,18 @@ if (claimSingleInstance(app, () => mainWindow)) {
   app.on('window-all-closed', () => app.quit())
 
   // Só o menu Help: sem o papel Edit, os atalhos do editor (Ctrl+Z, Ctrl+D) seguem com a janela.
+  // O menu View só existe pelos atalhos de zoom (Ctrl++, Ctrl+-, Ctrl+0); `Ctrl+=` é a mesma tecla sem Shift.
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
+      {
+        label: 'View',
+        submenu: [
+          { role: 'resetZoom' },
+          { role: 'zoomIn' },
+          { role: 'zoomIn', accelerator: 'CommandOrControl+=', visible: false },
+          { role: 'zoomOut' },
+        ],
+      },
       {
         label: 'Help',
         submenu: [

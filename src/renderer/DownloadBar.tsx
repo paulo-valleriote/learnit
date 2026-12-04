@@ -9,9 +9,9 @@ export function DownloadBar() {
 
   if (model?.status === 'downloading') {
     return (
-      <div className="bottom-bar" role="status">
+      <div className="bottom-bar">
         <span>
-          Downloading transcription model: {percent(model)}% ({megabytes(model.received)} of {megabytes(model.total)})
+          <span role="status">Downloading transcription model</span>: {percent(model)}% ({megabytes(model.received)} of {megabytes(model.total)})
         </span>
         <progress value={model.received} max={model.total} aria-label="Model download" />
         <button onClick={() => void window.learnit.cancelModel()}>Cancel</button>
