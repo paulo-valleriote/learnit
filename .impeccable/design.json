@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-04T11:40:55Z",
+  "generatedAt": "2026-12-04T11:49:09Z",
   "title": "Design System: learn it",
   "extensions": {
     "colorMeta": {
@@ -341,9 +341,19 @@
     },
     "shadows": [
       {
+        "name": "leve",
+        "value": "0 1px 2px var(--sombra)",
+        "purpose": "Botões com fundo: padrão, primário e de perigo."
+      },
+      {
+        "name": "cartao",
+        "value": "0 2px 8px var(--sombra)",
+        "purpose": "Cartões de Aviso e miniaturas de slide."
+      },
+      {
         "name": "flutuante",
-        "value": "0 8px 24px rgb(0 0 0 / 18%)",
-        "purpose": "Menu de Move e gavetas: superfícies que flutuam. Único uso de sombra no app."
+        "value": "0 8px 24px var(--sombra)",
+        "purpose": "Menu de Move, gavetas e diálogos: superfícies que ficam por cima do conteúdo."
       }
     ],
     "motion": [],
@@ -373,7 +383,27 @@
       "control": "32px",
       "radius": "6px",
       "radiusLarge": "10px"
-    }
+    },
+    "derivedColors": [
+      {
+        "name": "acao-hover",
+        "light": "color-mix(in srgb, var(--acao) 82%, var(--tinta))",
+        "dark": "color-mix(in srgb, var(--acao) 82%, var(--base))",
+        "purpose": "Hover do botão primário. Fora da tabela da spec."
+      },
+      {
+        "name": "perigo-hover",
+        "light": "color-mix(in srgb, var(--perigo) 82%, var(--tinta))",
+        "dark": "color-mix(in srgb, var(--perigo) 82%, var(--base))",
+        "purpose": "Hover do botão de perigo. Fora da tabela da spec."
+      },
+      {
+        "name": "sombra",
+        "light": "color-mix(in srgb, var(--tinta) 16%, transparent)",
+        "dark": "color-mix(in srgb, var(--base) 80%, transparent)",
+        "purpose": "Cor das sombras. Tingida pela tinta, nunca preta pura. Fora da tabela da spec."
+      }
+    ]
   },
   "components": [
     {
@@ -382,7 +412,7 @@
       "refersTo": "button-default",
       "description": "Ação comum, como \"+ Note\" e \"Choose another folder\".",
       "html": "<button class=\"ds-btn\">+ Note</button>",
-      "css": ".ds-btn { height: var(--controle); padding: 0 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--elevado); color: var(--tinta); font: inherit; cursor: default; } .ds-btn:hover { background: color-mix(in srgb, var(--tinta) 8%, var(--elevado)); } .ds-btn:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; } .ds-btn:disabled { opacity: 0.5; }"
+      "css": ".ds-btn { height: var(--controle); padding: 0 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--elevado); color: var(--tinta); font: inherit; cursor: default; box-shadow: var(--sombra-leve); } .ds-btn:hover { background: color-mix(in srgb, var(--tinta) 8%, var(--elevado)); } .ds-btn:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; } .ds-btn:disabled { opacity: 0.5; }"
     },
     {
       "name": "Botão primário",
@@ -390,7 +420,7 @@
       "refersTo": "button-primary",
       "description": "A ação que confirma: Organize, Generate slides, Continue.",
       "html": "<button class=\"ds-btn-primary\">Organize</button>",
-      "css": ".ds-btn-primary { height: var(--controle); padding: 0 12px; border: 1px solid var(--acao); border-radius: var(--raio); background: var(--acao); color: var(--acao-tinta); font: 600 14px/1.45 var(--f-texto); cursor: default; } .ds-btn-primary:hover { filter: brightness(1.08); } .ds-btn-primary:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; } .ds-btn-primary:disabled { opacity: 0.5; }"
+      "css": ".ds-btn-primary { height: var(--controle); padding: 0 12px; border: 1px solid var(--acao); border-radius: var(--raio); background: var(--acao); color: var(--acao-tinta); font: 600 14px/1.45 var(--f-texto); cursor: default; box-shadow: var(--sombra-leve); } .ds-btn-primary:hover { background: var(--acao-hover); border-color: var(--acao-hover); } .ds-btn-primary:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; } .ds-btn-primary:disabled { opacity: 0.5; }"
     },
     {
       "name": "Botão de perigo",
@@ -398,7 +428,7 @@
       "refersTo": "button-danger",
       "description": "Só para confirmar exclusão ou fechamento que perde texto.",
       "html": "<button class=\"ds-btn-danger\">Delete</button>",
-      "css": ".ds-btn-danger { height: var(--controle); padding: 0 12px; border: 1px solid var(--perigo); border-radius: var(--raio); background: var(--perigo); color: var(--perigo-tinta); font: 600 14px/1.45 var(--f-texto); cursor: default; } .ds-btn-danger:hover { filter: brightness(1.08); } .ds-btn-danger:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; }"
+      "css": ".ds-btn-danger { height: var(--controle); padding: 0 12px; border: 1px solid var(--perigo); border-radius: var(--raio); background: var(--perigo); color: var(--perigo-tinta); font: 600 14px/1.45 var(--f-texto); cursor: default; box-shadow: var(--sombra-leve); } .ds-btn-danger:hover { background: var(--perigo-hover); border-color: var(--perigo-hover); } .ds-btn-danger:focus-visible { outline: 2px solid var(--acao-texto); outline-offset: 1px; }"
     },
     {
       "name": "Botão discreto",
@@ -430,7 +460,7 @@
       "refersTo": "flag-card",
       "description": "Um Aviso, com número, nome do tipo na cor do tipo e texto. Aceso fica com borda de foco.",
       "html": "<article class=\"ds-flag contradicao\"><strong>2. Contradiction</strong><p>The Notes disagree on the boiling point.</p></article>",
-      "css": ".ds-flag { margin: 0 0 8px; padding: 12px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); color: var(--tinta); } .ds-flag strong { display: block; margin-bottom: 4px; color: var(--erro-f); } .ds-flag.possivel_erro strong { color: var(--erro-f); } .ds-flag.contradicao strong { color: var(--contra-f); } .ds-flag.lacuna strong { color: var(--lacuna-f); } .ds-flag p { margin: 0; font-size: 13px; } .ds-flag.on { border-color: var(--acao-texto); }"
+      "css": ".ds-flag { margin: 0 0 8px; padding: 12px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); color: var(--tinta); box-shadow: var(--sombra-cartao); } .ds-flag strong { display: block; margin-bottom: 4px; color: var(--erro-f); } .ds-flag.possivel_erro strong { color: var(--erro-f); } .ds-flag.contradicao strong { color: var(--contra-f); } .ds-flag.lacuna strong { color: var(--lacuna-f); } .ds-flag p { margin: 0; font-size: 13px; } .ds-flag.on { border-color: var(--acao-texto); }"
     },
     {
       "name": "Diálogo",
@@ -438,7 +468,7 @@
       "refersTo": "dialog",
       "description": "Confirmação modal. Título em h1, texto, botões à direita; o foco inicial vai ao botão seguro.",
       "html": "<dialog class=\"ds-dialog\" open><h1>Delete “Biology”?</h1><p>The note goes to the Recycle Bin.</p></dialog>",
-      "css": ".ds-dialog { box-sizing: border-box; width: min(400px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); color: var(--tinta); } .ds-dialog h1 { margin: 0; font: 700 20px/1.25 var(--f-titulo); } .ds-dialog p { margin: 12px 0 16px; }"
+      "css": ".ds-dialog { box-sizing: border-box; width: min(400px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); color: var(--tinta); box-shadow: var(--sombra-flutua); } .ds-dialog h1 { margin: 0; font: 700 20px/1.25 var(--f-titulo); } .ds-dialog p { margin: 12px 0 16px; }"
     }
   ],
   "narrative": {
@@ -448,7 +478,7 @@
       "Pasta de arquivos: Assuntos e Notas são pastas e arquivos; nada fica escondido num banco.",
       "Leitura primeiro: o documento sobre a folha, em 15 px, com medida de 68ch.",
       "Controles discretos: 32 px de altura, borda `borda`, raio de 6 px, um botão preenchido por ação confirmada.",
-      "Profundidade por tom: superfícies se separam pela cor; sombra só em superfície que flutua.",
+      "Profundidade por tom e sombra: a cor separa as superfícies; a sombra, tingida pela tinta, levanta controles, cartões e o que flutua, em três níveis.",
       "Avisos marcados por forma e rótulo, nunca só por cor."
     ],
     "rules": [
@@ -468,8 +498,8 @@
         "section": "typography"
       },
       {
-        "name": "The Floating Only Rule",
-        "body": "Sombra só em superfície que flutua por cima do conteúdo. Cartões, botões e campos se separam por tom e borda.",
+        "name": "The Shadow Levels Rule",
+        "body": "Cada superfície tem um nível de sombra ou nenhum. Leve para botão com fundo, cartão para Aviso e miniatura, flutuante para o que fica por cima do conteúdo. Texto de leitura, colunas e a folha não têm sombra, nem botão sem fundo nem controle desabilitado.",
         "section": "elevation"
       },
       {
@@ -485,15 +515,16 @@
       "Do reservar `acao` e `perigo` para o botão que confirma. Todo o resto é contornado ou discreto (The One Fill Rule).",
       "Do dar `aria-label` e `title` a todo botão só com ícone.",
       "Do usar `acao-texto` para foco, links de fonte, cursor e marca de inserção.",
-      "Do manter os espaços em múltiplos de 4 px."
+      "Do manter os espaços em múltiplos de 4 px.",
+      "Do tingir a sombra com `tinta` (claro) ou `base` (escuro), nunca com preto puro (The Shadow Levels Rule)."
     ],
     "donts": [
-      "Don't sombrear cartões, botões ou campos (The Floating Only Rule). A sombra em cartões é decisão em aberto, ver Elevation & Depth.",
+      "Don't pôr sombra em coluna, folha, texto de leitura, botão sem fundo, controle desabilitado ou campo (The Shadow Levels Rule).",
       "Don't pôr texto de leitura sobre `coluna` ou `elevado` (The Sheet Rule).",
       "Don't marcar um tipo de Aviso só com cor.",
-      "Don't repetir o `brightness(1.08)` do hover de `acao` sem checar o tema escuro: é a lacuna de contraste de 4,45:1.",
+      "Don't usar `filter: brightness` no hover de botão preenchido. Ele não passa pelos tokens e, no tema escuro, levou o branco sobre `acao` a 4,45:1. Use `acao-hover` e `perigo-hover`.",
       "Don't usar `perigo` fora de alerta e de ação destrutiva.",
-      "Don't criar cor nova. A paleta são os 24 tokens de `tokens.css`; os cinco sem uso não são ponto de partida.",
+      "Don't criar cor nova. A paleta são os 24 tokens de `tokens.css` e os três derivados da seção Colors; os cinco sem uso não são ponto de partida.",
       "Don't pôr chat, painel de métricas, hero com gradiente ou chamada grande de marketing. São as três rejeições confirmadas.",
       "Don't usar `#000` fora da apresentação em tela cheia."
     ]
