@@ -33,6 +33,14 @@
   --raio: 6px;
   --raio-g: 10px;
   --controle: 32px;
+
+  /* Derivados, fora da tabela da spec: hover de ação e de perigo, e sombra tingida pela tinta (nunca preto puro). */
+  --acao-hover: color-mix(in srgb, var(--acao) 82%, var(--tinta));
+  --perigo-hover: color-mix(in srgb, var(--perigo) 82%, var(--tinta));
+  --sombra: color-mix(in srgb, var(--tinta) 16%, transparent);
+  --sombra-leve: 0 1px 2px var(--sombra);
+  --sombra-cartao: 0 2px 8px var(--sombra);
+  --sombra-flutua: 0 8px 24px var(--sombra);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -61,5 +69,9 @@
     --contra-f: #c8a5f0;
     --lacuna: #1e5b69;
     --lacuna-f: #74cde2;
+    /* No escuro, a sombra e o escurecimento vão para o fundo (`base`), que é o azul-noite do tema. */
+    --acao-hover: color-mix(in srgb, var(--acao) 82%, var(--base));
+    --perigo-hover: color-mix(in srgb, var(--perigo) 82%, var(--base));
+    --sombra: color-mix(in srgb, var(--base) 80%, transparent);
   }
 }

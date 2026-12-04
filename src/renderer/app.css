@@ -35,7 +35,9 @@ button, select {
 }
 
 button:hover { background: color-mix(in srgb, var(--tinta) 8%, var(--elevado)); }
-button:disabled { opacity: 0.5; background: var(--elevado); }
+/* Controles com fundo levantam de leve; os sem fundo (quiet, item, link) ficam chapados. */
+button { box-shadow: var(--sombra-leve); }
+button:disabled { opacity: 0.5; background: var(--elevado); box-shadow: none; }
 
 .titlebar {
   flex: none;
@@ -81,10 +83,10 @@ input {
   font: inherit;
 }
 
-button.quiet, button.item { border-color: transparent; background: none; }
+button.quiet, button.item { border-color: transparent; background: none; box-shadow: none; }
 button.quiet:hover, button.item:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); }
 button.primary { border-color: var(--acao); background: var(--acao); color: var(--acao-tinta); font-weight: 600; }
-button.primary:hover { background: var(--acao); filter: brightness(1.08); }
+button.primary:hover { background: var(--acao-hover); border-color: var(--acao-hover); }
 
 button.item {
   position: relative;
@@ -182,19 +184,19 @@ button.only-icon { display: grid; place-items: center; width: var(--controle); p
   border-radius: var(--raio-g);
   background: var(--elevado);
   color: inherit;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  box-shadow: var(--sombra-flutua);
 }
 .menu p { margin: 0; padding: 4px 8px; color: var(--fraco); font-size: 12px; }
 
 button.danger { border-color: var(--perigo); background: var(--perigo); color: var(--perigo-tinta); font-weight: 600; }
-button.danger:hover { background: var(--perigo); filter: brightness(1.08); }
+button.danger:hover { background: var(--perigo-hover); border-color: var(--perigo-hover); }
 
 @media (max-width: 899px) {
   .note-tools .label { display: none; }
   .note-tools > button { justify-content: center; width: var(--controle); padding: 0; }
 }
 
-.settings-button { display: flex; align-items: center; gap: 8px; flex: none; margin-top: auto; border-color: transparent; background: none; }
+.settings-button { display: flex; align-items: center; gap: 8px; flex: none; margin-top: auto; border-color: transparent; background: none; box-shadow: none; }
 
 /* Fluent UI System Icons como arquivos, pintados com a cor do texto. */
 .icon { width: 16px; height: 16px; flex: none; background: currentColor; mask: center / contain no-repeat; }
@@ -216,6 +218,7 @@ dialog {
   border-radius: var(--raio-g);
   background: var(--elevado);
   color: var(--tinta);
+  box-shadow: var(--sombra-flutua);
 }
 dialog::backdrop { background: rgb(0 0 0 / 40%); }
 dialog label { display: flex; align-items: center; justify-content: space-between; margin: 16px 0; }
@@ -261,7 +264,7 @@ dialog.settings[open] { display: flex; flex-direction: column; max-height: min(7
 .claude-command code { flex: 1; min-width: 0; padding: 4px 0; font-size: 13px; overflow-wrap: anywhere; user-select: text; }
 .claude-command button.copy {
   flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
-  border: 0; border-radius: 4px; background: none; color: #a9b1c5;
+  border: 0; border-radius: 4px; background: none; color: #a9b1c5; box-shadow: none;
 }
 .claude-command button.copy:hover { background: rgb(255 255 255 / 10%); color: #e4e8f0; }
 .claude-command button.copy:focus-visible { outline-color: #a2bcff; }
@@ -301,7 +304,7 @@ dialog.settings[open] { display: flex; flex-direction: column; max-height: min(7
   border-radius: 0 var(--raio-g) var(--raio-g) 0;
   background: var(--coluna);
   color: inherit;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  box-shadow: var(--sombra-flutua);
 }
 .subjects.drawer { width: 200px; background: var(--base); }
 .drawer:not(:popover-open) { display: none; }
@@ -338,7 +341,7 @@ dialog.settings[open] { display: flex; flex-direction: column; max-height: min(7
 .flags h2 { padding: 0 0 8px; color: inherit; }
 .flags p { margin: 0; color: var(--fraco); }
 .flags ol { margin: 0; padding: 0; list-style: none; }
-.flags li { margin-bottom: 8px; padding: 12px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); }
+.flags li { margin-bottom: 8px; padding: 12px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); box-shadow: var(--sombra-cartao); }
 .flags li.on { border-color: var(--acao-texto); }
 .flags li.possivel_erro strong { color: var(--erro-f); }
 .flags li.contradicao strong { color: var(--contra-f); }
@@ -360,11 +363,11 @@ dialog.settings[open] { display: flex; flex-direction: column; max-height: min(7
 .slides-body { display: flex; flex: 1; min-height: 0; }
 .slide-grid { flex: 1; min-width: 0; margin: 0; padding: 16px 32px 32px; overflow: auto; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; align-content: start; }
 .slide-grid .slide { margin: 0; }
-.slide-grid img { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); }
+.slide-grid img { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--elevado); box-shadow: var(--sombra-cartao); }
 .slide-grid .invalid-card { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; margin: 0; border: 1px dashed var(--erro-f); border-radius: var(--raio-g); color: var(--erro-f); }
 .slide-grid .caption { margin: 6px 0 2px; font-size: 13px; }
 .slide-grid .sources { margin: 0; color: var(--fraco); font-size: 12px; }
-.slides .link { padding: 0; border: 0; background: none; color: var(--acao-texto); font: inherit; text-decoration: underline; cursor: pointer; }
+.slides .link { padding: 0; border: 0; background: none; color: var(--acao-texto); font: inherit; text-decoration: underline; cursor: pointer; box-shadow: none; }
 .slides .flags { overflow: auto; }
 .slides .flags li > .link { margin-right: 4px; }
 .slides-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 32px 8px; }

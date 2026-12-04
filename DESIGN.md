@@ -130,7 +130,7 @@ Três rejeições estão confirmadas. O learn it não parece um chat com IA, por
 - Pasta de arquivos: Assuntos e Notas são pastas e arquivos; nada fica escondido num banco.
 - Leitura primeiro: o documento sobre a folha, em 15 px, com medida de 68ch.
 - Controles discretos: 32 px de altura, borda `borda`, raio de 6 px, um botão preenchido por ação confirmada.
-- Profundidade por tom: superfícies se separam pela cor; sombra só em superfície que flutua.
+- Profundidade por tom e sombra: a cor separa as superfícies; a sombra, tingida pela tinta, levanta controles, cartões e o que flutua, em três níveis.
 - Avisos marcados por forma e rótulo, nunca só por cor.
 
 ## Colors
@@ -163,6 +163,11 @@ Paleta de neutros azulados e frios, com um único azul-tinta como cor de ação.
 - **Ardósia de apoio** (#535d76 claro / #a9b1c5 escuro): `fraco`. Texto secundário, títulos de coluna, datas e metadados.
 - **Cinza de divisória** (#d6dbe6 claro / #333a4d escuro): `linha`. Divisórias, bordas de cartão, menu e diálogo.
 - **Cinza-aço de borda** (#79839c claro / #7c869f escuro): `borda`. Borda de controle: botões e campos.
+
+Três derivados também estão em `tokens.css`, fora da tabela da spec. São misturas dos tokens acima, não cores novas, e por isso não entram no frontmatter:
+- **Hover de ação** (`acao-hover`): 82% de `acao` misturado com `tinta` no claro e com `base` no escuro.
+- **Hover de perigo** (`perigo-hover`): 82% de `perigo` misturado com `tinta` no claro e com `base` no escuro.
+- **Sombra** (`sombra`): `tinta` a 16% no claro; `base` a 80% no escuro. A sombra é tingida, nunca preta pura.
 
 Cinco tokens estão declarados em `tokens.css` sem nenhum uso: `ok`, `atencao`, `erro`, `contra` e `lacuna`. Ficam ali porque um teste confere a tabela da spec. Nenhum componente os usa, e não se deve criar um uso para eles sem decisão.
 
@@ -203,18 +208,18 @@ O ritmo usa espaços de 4 px: 4, 8, 12, 16, 24 e 32. A Nota tem 24 px no topo e 
 
 ## Elevation & Depth
 
-Profundidade por tom, não por sombra. Na ordem do claro, o fundo vai de `base` a `coluna`, depois `folha`, e termina em `elevado`, que é branco. No escuro, a ordem é a mesma e `elevado` fica um degrau acima de `folha`. Controles, cartões e diálogos ficam em `elevado` e se separam por borda `linha` ou `borda`.
+Profundidade por tom e por sombra. Na ordem do claro, o fundo vai de `base` a `coluna`, depois `folha`, e termina em `elevado`, que é branco. No escuro, a ordem é a mesma e `elevado` fica um degrau acima de `folha`. Controles, cartões e diálogos ficam em `elevado` e se separam por borda `linha` ou `borda`. A sombra levanta só o que está por cima do conteúdo, em três níveis, e é tingida pela tinta. Sobre o diálogo, um véu escuro separa a janela.
 
-Sombra existe só em superfície que flutua: o menu de Move e as gavetas. Diálogos não têm sombra no CSS; ficam sobre um véu escuro.
-
-**Decisão em aberto:** a resposta "elevação com sombra" não corresponde ao código. Cartões, botões e campos não têm sombra hoje, e a Floating Only Rule vale como está. Adicionar sombra a cartões é uma mudança visual que precisa de decisão própria, e não se faz em refinamento.
+Os controles com fundo ganham sombra leve. Campos não ganham: o contorno de `borda` já os separa, como numa caixa de texto. Botões sem fundo, controles desabilitados, colunas e a folha não têm sombra.
 
 ### Shadow Vocabulary
-- **Flutuante** (`box-shadow: 0 8px 24px rgb(0 0 0 / 18%)`): menu de Move e gavetas. Único uso de sombra no app.
+- **Leve** (`sombra-leve`, `0 1px 2px`): botões com fundo: padrão, primário e de perigo.
+- **Cartão** (`sombra-cartao`, `0 2px 8px`): cartões de Aviso e miniaturas de slide.
+- **Flutuante** (`sombra-flutua`, `0 8px 24px`): menu de Move, gavetas e diálogos.
 - **Véu de diálogo** (`dialog::backdrop`, `rgb(0 0 0 / 40%)`): não é sombra de elevação. Separa o diálogo do resto da janela.
 
 ### Named Rules
-**The Floating Only Rule.** Sombra só em superfície que flutua por cima do conteúdo. Cartões, botões e campos se separam por tom e borda.
+**The Shadow Levels Rule.** Cada superfície tem um nível de sombra ou nenhum. Leve para botão com fundo, cartão para Aviso e miniatura, flutuante para o que fica por cima do conteúdo. Texto de leitura, colunas e a folha não têm sombra, nem botão sem fundo nem controle desabilitado.
 
 **The Sheet Rule.** Texto de leitura fica sobre `folha`, nunca sobre `coluna` ou `elevado`.
 
@@ -226,20 +231,20 @@ A única forma fora desse sistema é a barra de 3 px do item selecionado, com ra
 
 ## Components
 
-**Caráter: tátil e firme**, como a pessoa descreveu. No código, isso vira contorno visível, altura fixa de 32 px e preenchimento só no botão de ação. A resposta ao hover é discreta, com 8% de tinta. Se "tátil" pedir mais resposta, é mudança de visual, não de documentação.
+**Caráter: tátil e firme**, como a pessoa descreveu. No código, isso vira contorno visível, sombra leve, altura fixa de 32 px e preenchimento só no botão de ação. A resposta ao hover é discreta, com 8% de tinta. Se "tátil" pedir mais resposta, é mudança de visual, não de documentação.
 
 ### Buttons
 - **Shape:** raio de 6 px (`raio`), altura de 32 px (`controle`), padding de 0 12 px.
-- **Default:** fundo `elevado`, borda de 1 px `borda` (3,8:1 sobre `elevado` nos dois temas, acima dos 3:1 exigidos para componente de interface), texto `tinta`. Hover: 8% de `tinta` sobre `elevado`.
-- **Primary** (`button.primary`): fundo e borda `acao`, texto `acao-tinta`, peso 600. Hover: `filter: brightness(1.08)`.
-  - **Lacuna de contraste:** no tema escuro, o hover leva o branco sobre `acao` a 4,45:1. O texto do botão tem 14 px, então precisa de 4,5:1. O estado normal passa, com 5,05:1.
-- **Danger** (`button.danger`): fundo e borda `perigo`, texto `perigo-tinta`, peso 600, hover igual ao primário. Só para confirmar exclusão ou fechamento que perde texto.
-- **Quiet** (`button.quiet`): sem fundo nem borda, hover com 6% de `tinta`. Para ações de cabeçalho, como "+ Subject".
+- **Default:** fundo `elevado`, borda de 1 px `borda` (3,8:1 sobre `elevado` nos dois temas, acima dos 3:1 exigidos para componente de interface), texto `tinta`, sombra leve. Hover: 8% de `tinta` sobre `elevado`.
+- **Primary** (`button.primary`): fundo e borda `acao`, texto `acao-tinta`, peso 600, sombra leve. Hover: fundo e borda `acao-hover`.
+  - **Contraste:** o texto do botão tem 14 px, então precisa de 4,5:1. Com branco, o repouso dá 7,5:1 no claro e 5,05:1 no escuro. O hover dá 8,6:1 no claro e 6,5:1 no escuro.
+- **Danger** (`button.danger`): fundo e borda `perigo`, texto `perigo-tinta`, peso 600, sombra leve. Hover: fundo e borda `perigo-hover`, com o mesmo texto. No hover, o texto `#230704` fica em 6,0:1 no escuro e o branco em 7,5:1 no claro. Só para confirmar exclusão ou fechamento que perde texto.
+- **Quiet** (`button.quiet`): sem fundo, sem borda e sem sombra, hover com 6% de `tinta`. Para ações de cabeçalho, como "+ Subject".
 - **Icon-only:** quadrado de 32 px, quiet. Exige `aria-label` e `title`.
-- **Disabled:** opacidade de 0,5.
+- **Disabled:** opacidade de 0,5 e sem sombra.
 
 ### Inputs
-- **Style:** altura de 32 px, padding de 0 8 px, fundo `elevado`, borda de 1 px `borda`, raio de 6 px, texto `tinta`.
+- **Style:** altura de 32 px, padding de 0 8 px, fundo `elevado`, borda de 1 px `borda`, raio de 6 px, texto `tinta`, sem sombra.
 - **Focus:** contorno de 2 px `acao-texto`, com deslocamento de 1 px.
 - **Inline edit:** o título e o corpo da Nota não têm borda nem fundo. O campo é o próprio texto.
 - **Error:** texto de alerta em `perigo`, sem caixa, com `role="alert"`.
@@ -249,13 +254,13 @@ A única forma fora desse sistema é a barra de 3 px do item selecionado, com ra
 - **Selected** (`aria-current`): fundo `sel`, texto `sel-tinta`, barra de 3 px em `acao-texto` com inset de 8 px no topo e na base. O metadado de 12 px herda a cor do item selecionado.
 
 ### Flags (Avisos)
-- **Flag card:** fundo `elevado`, borda de 1 px `linha`, raio de 10 px, padding de 12 px, 8 px de margem inferior. O título traz o número e o nome do tipo, como "1. Possible error", na cor do tipo. O texto do aviso vai em 13 px.
+- **Flag card:** fundo `elevado`, borda de 1 px `linha`, raio de 10 px, padding de 12 px, sombra de cartão, 8 px de margem inferior. O título traz o número e o nome do tipo, como "1. Possible error", na cor do tipo. O texto do aviso vai em 13 px.
 - **Card aceso:** a borda passa a `acao-texto`, junto com o trecho.
 - **Mark in the document:** o trecho tem fundo `sel` e o sublinhado do tipo. Aceso, o fundo vira `atencao-f`.
 - **Outdated notice:** faixa `sel` com borda esquerda de 3 px `atencao-f`, padding de 8 px por 12 px e texto `tinta`. A borda âmbar é decorativa. A informação está no texto "Outdated.".
 
 ### Dialogs and menus
-- **Dialog:** largura `min(400px, 100% - 32px)`, padding de 24 px, borda de 1 px `linha`, raio de 10 px, fundo `elevado`, véu de 40%. O título é h1 de 20 px. O texto tem 12 px acima e 16 px abaixo. Os botões ficam à direita, com 8 px entre si. O foco inicial vai para o botão seguro, como Cancel ou Keep open.
+- **Dialog:** largura `min(400px, 100% - 32px)`, padding de 24 px, borda de 1 px `linha`, raio de 10 px, fundo `elevado`, sombra flutuante, véu de 40%. O título é h1 de 20 px. O texto tem 12 px acima e 16 px abaixo. Os botões ficam à direita, com 8 px entre si. O foco inicial vai para o botão seguro, como Cancel ou Keep open.
 - **Menu:** 220 px de largura, padding de 4 px, borda `linha`, raio de 10 px, fundo `elevado`, sombra flutuante. O título do menu é de 12 px em `fraco`.
 
 ### Bottom bar and alerts
@@ -268,7 +273,7 @@ Os slides gerados ficam fora dos tokens do app. Usam uma paleta fixa nos dois te
 - Capa: título de 60 px em negrito, com barra de destaque; subtítulo de 30 px em secundário.
 - Tópicos: título de 48 px em negrito; itens de 32 px com marcador circular em destaque; texto final de 28 px em secundário.
 - Revisão: rótulo "REVIEW" ou "REVISÃO" de 24 px em negrito e destaque; pergunta de 40 px em um painel de 1152 × 440 com raio de 16; resposta de 32 px.
-- Miniatura no app: 16:9, borda `linha`, raio de 10 px. Slide inválido vira cartão tracejado em `erro-f` com "Invalid slide".
+- Miniatura no app: 16:9, borda `linha`, raio de 10 px, sombra de cartão. Slide inválido vira cartão tracejado em `erro-f` com "Invalid slide".
 
 ### Presentation
 A apresentação em tela cheia é um `<dialog>` modal com fundo `#000`, fora dos tokens. Ela é a única superfície com preto puro.
@@ -286,13 +291,14 @@ Fluent UI System Icons de 16 px, usados como máscaras com `currentColor`: renam
 - **Do** dar `aria-label` e `title` a todo botão só com ícone.
 - **Do** usar `acao-texto` para foco, links de fonte, cursor e marca de inserção.
 - **Do** manter os espaços em múltiplos de 4 px.
+- **Do** tingir a sombra com `tinta` (claro) ou `base` (escuro), nunca com preto puro (The Shadow Levels Rule).
 
 ### Don't:
-- **Don't** sombrear cartões, botões ou campos (The Floating Only Rule). A sombra em cartões é decisão em aberto, ver Elevation & Depth.
+- **Don't** pôr sombra em coluna, folha, texto de leitura, botão sem fundo, controle desabilitado ou campo (The Shadow Levels Rule).
 - **Don't** pôr texto de leitura sobre `coluna` ou `elevado` (The Sheet Rule).
 - **Don't** marcar um tipo de Aviso só com cor.
-- **Don't** repetir o `brightness(1.08)` do hover de `acao` sem checar o tema escuro: é a lacuna de contraste de 4,45:1.
+- **Don't** usar `filter: brightness` no hover de botão preenchido. Ele não passa pelos tokens e, no tema escuro, levou o branco sobre `acao` a 4,45:1. Use `acao-hover` e `perigo-hover`.
 - **Don't** usar `perigo` fora de alerta e de ação destrutiva.
-- **Don't** criar cor nova. A paleta são os 24 tokens de `tokens.css`; os cinco sem uso não são ponto de partida.
+- **Don't** criar cor nova. A paleta são os 24 tokens de `tokens.css` e os três derivados da seção Colors; os cinco sem uso não são ponto de partida.
 - **Don't** pôr chat, painel de métricas, hero com gradiente ou chamada grande de marketing. São as três rejeições confirmadas.
 - **Don't** usar `#000` fora da apresentação em tela cheia.
