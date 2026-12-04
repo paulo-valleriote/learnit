@@ -4,7 +4,7 @@ How a version gets out, and what has to be checked by hand before it does. Spec:
 
 ## How a release is made
 
-1. Set `version` in `package.json` (SemVer, starting at `0.1.0`) in a pull request, like any change. There is no tag to create by hand.
+1. Every pull request that reaches the app sets a new `version` in `package.json` (SemVer; rules in [AGENTS.md](../AGENTS.md), checked by `.github/workflows/version.yml`). There is no tag to create by hand.
 2. When the change reaches `main`, `.github/workflows/release.yml` checks whether a release exists for `v<version>`. If not, it creates the tag `v<version>` on that commit. A push to `main` with the release already in place does nothing.
 3. The same workflow runs the same checks and installer build as the CI (`app.yml`, which includes the engine from `engine.yml`), then creates a **draft** GitHub Release with:
    - `learnit-setup-<version>.exe`, the NSIS installer;
