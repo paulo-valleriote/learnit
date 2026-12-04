@@ -3,7 +3,7 @@ import type { ClaudeState } from '../shared/api'
 import { message } from './message'
 import { useClaude } from './useClaude'
 
-const LABEL: Record<ClaudeState['status'], string> = {
+export const LABEL: Record<ClaudeState['status'], string> = {
   ready: 'Claude Code: connected',
   missing: 'Claude Code: not found',
   outdated: 'Claude Code: update needed',
@@ -12,7 +12,7 @@ const LABEL: Record<ClaudeState['status'], string> = {
 }
 
 /**
- * Estado do Claude Code com o comando a copiar e "Check again". Usado no primeiro uso, no rodapé e nas Configurações.
+ * Estado do Claude Code com o comando a copiar e "Check again". Usado no primeiro uso, no bloco de geração e nas Configurações.
  * `actions` entra na mesma linha de "Check again", à direita dele.
  */
 export function ClaudeStatus({ compact = false, actions }: { compact?: boolean; actions?: ReactNode }) {

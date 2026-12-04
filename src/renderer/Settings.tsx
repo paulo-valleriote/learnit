@@ -4,7 +4,8 @@ import type { ModelState, UpdateState } from '../shared/api'
 import { message } from './message'
 import { listMicrophones } from './dictation/capture'
 import { percent, useModel } from './useModel'
-import { ClaudeStatus } from './ClaudeStatus'
+import { ClaudeStatus, LABEL } from './ClaudeStatus'
+import { useClaude } from './useClaude'
 
 const LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
@@ -27,6 +28,12 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
   const [error, setError] = useState('')
   const [logsError, setLogsError] = useState('')
   const model = useModel()
+  const claude = useClaude()
+  const claudeSection = useRef<HTMLElement>(null)
+  // No rodapé o Claude Code só aparece com problema; conectado, o estado fica nas Configurações.
+  const claudeProblem = claude.state
+    ? claude.state.status !== 'ready' && LABEL[claude.state.status]
+    : claude.error && LABEL.broken
   const [microphones, setMicrophones] = useState<{ id: string; label: string }[]>([])
   const [microphone, setMicrophone] = useState('')
   const [updates, setUpdates] = useState<UpdateState>()
@@ -57,10 +64,19 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
 
   return (
     <>
-      <button
-        className="settings-button"
-        onClick={open}
-      >
+      {claudeProblem && (
+        <button
+          className="quiet claude-line"
+          title="Open Claude Code settings"
+          onClick={() => {
+            open()
+            claudeSection.current?.scrollIntoView()
+          }}
+        >
+          {claudeProblem}
+        </button>
+      )}
+      <button className="settings-button" onClick={open}>
         <span className="icon icon-settings" aria-hidden="true" />
         Settings
       </button>
@@ -114,7 +130,7 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
               </button>
             )}
           </section>
-          <section className="claude-section" aria-labelledby="claude-title">
+          <section ref={claudeSection} className="claude-section" aria-labelledby="claude-title">
             <h2 id="claude-title">Claude Code</h2>
             <ClaudeStatus />
           </section>

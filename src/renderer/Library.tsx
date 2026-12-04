@@ -5,13 +5,13 @@ import { drawersFor } from './layout'
 import { message } from './message'
 import { NO_EDITOR, NoteEditor } from './NoteEditor'
 import { Settings } from './Settings'
-import { ClaudeStatus } from './ClaudeStatus'
 import { ModelDialog } from './ModelDialog'
 import { Unreadable } from './Unreadable'
 import { DictationBar } from './DictationBar'
 import { useDictation, type Piece } from './dictation/useDictation'
 import { listMicrophones } from './dictation/capture'
 import { appendPieces } from '../shared/insert'
+import { isAutoTitle, preview } from '../shared/preview'
 import { OrganizedView } from './Organized'
 import { SlidesView } from './Slides'
 import { OrganizeBar } from './OrganizeBar'
@@ -131,6 +131,7 @@ export function Library({
           const outcome = window.learnit.saveNote(aim.subject, aim.file, appendPieces(body, rest), body)
           if (!outcome.ok) throw new Error(outcome.error)
           if (outcome.value !== 'saved') throw new Error('The note changed outside learn it.')
+          if (live.current.subject === aim.subject) updatePreview(aim.file, appendPieces(body, rest))
         } catch (reason) {
           // Nada se perde: o texto fica pendente e entra quando a Nota voltar a abrir.
           held.current = rest
@@ -276,6 +277,10 @@ export function Library({
       current?.note.file === from ? { ...current, note: { ...current.note, file: to, title: to.slice(0, -3) } } : current,
     )
   }
+
+  // A lista não é relida a cada gravação: o começo do texto acompanha aqui.
+  const updatePreview = (file: string, text: string) =>
+    setNotes((list) => list.map((note) => (note.file === file ? { ...note, preview: preview(text) } : note)))
 
   const forget = (file: string) => setNotes((list) => list.filter((note) => note.file !== file))
 
@@ -519,7 +524,6 @@ export function Library({
             </li>
           ))}
         </ul>
-        <ClaudeStatus compact />
         <Settings folder={folder} onChangeFolder={changeFolder} onModel={() => setModelOpen(true)} />
       </nav>
       <section
@@ -576,36 +580,46 @@ export function Library({
             <button className="add-note" onClick={addNote}>
               + Note
             </button>
-            <button className="add-note" onClick={dictate} aria-pressed={dictation.view.phase !== 'idle'}>
+            <button
+              className="add-note with-icon"
+              onClick={dictate}
+              aria-pressed={dictation.view.phase !== 'idle'}
+              aria-keyshortcuts="Control+D"
+              title="Dictate (Ctrl+D)"
+            >
+              <span className="icon icon-mic" aria-hidden="true" />
               Dictate
             </button>
           </div>
         )}
         <ul>
-          {subject && (
+          {notes.map((note) => (
+            <li key={note.file}>
+              <button className="item" aria-current={note.file === open?.note.file} onClick={() => openNote(note)}>
+                <span>{note.title}</span>
+                <small className="detail">
+                  {note.unreadable ??
+                    (isAutoTitle(note.title) ? note.preview || 'Empty note' : date.format(new Date(note.created)))}
+                </small>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {subject && (
+          <ul className="panels" aria-label="Generated from this subject">
             <li>
               <button className="item" aria-current={panel === 'organized'} onClick={() => openPanel('organized')}>
                 <span>Organized version</span>
                 {entryLabel(entry) && <small>{entryLabel(entry)}</small>}
               </button>
             </li>
-          )}
-          {subject && (
             <li>
               <button className="item" aria-current={panel === 'slides'} onClick={() => openPanel('slides')}>
                 <span>Slides</span>
               </button>
             </li>
-          )}
-          {notes.map((note) => (
-            <li key={note.file}>
-              <button className="item" aria-current={note.file === open?.note.file} onClick={() => openNote(note)}>
-                <span>{note.title}</span>
-                <small>{note.unreadable ?? date.format(new Date(note.created))}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
+          </ul>
+        )}
       </section>
       <main className="sheet">
         <h1 className="sr-only">Your notes</h1>
@@ -627,6 +641,7 @@ export function Library({
         {open && subject && (
           <div className="note-tools" role="toolbar" aria-label="Note actions">
             <button
+              className="quiet"
               aria-label="Move"
               popoverTarget="move-menu"
               disabled={others.length === 0}
@@ -649,7 +664,7 @@ export function Library({
                 </button>
               ))}
             </div>
-            <button aria-label="Delete" title="Delete note" onClick={() => askDelete('note')}>
+            <button className="quiet" aria-label="Delete" title="Delete note" onClick={() => askDelete('note')}>
               <span className="icon icon-delete" aria-hidden="true" />
               <span className="label">Delete</span>
             </button>
@@ -678,7 +693,10 @@ export function Library({
             marking={dictation.view.phase !== 'idle' && aimRef.current?.file === open.note.file}
             handle={editor}
             onRenamed={renamedOpen}
-            onSaved={() => setSaves((count) => count + 1)}
+            onSaved={(file, text) => {
+              updatePreview(file, text)
+              setSaves((count) => count + 1)
+            }}
             onGone={() => setOpen(undefined)}
           />
         )}

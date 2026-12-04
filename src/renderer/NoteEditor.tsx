@@ -48,7 +48,7 @@ interface Props {
   handle: { current: EditorHandle }
   onRenamed: (from: string, to: string) => void
   /** Gravou o texto no disco (a Versão organizada pode ter ficado desatualizada). */
-  onSaved?: () => void
+  onSaved?: (file: string, text: string) => void
   /** O arquivo sumiu por fora e não havia nada pendente. */
   onGone: () => void
 }
@@ -94,7 +94,7 @@ export function NoteEditor({ subject, note, body, fresh, marking, handle, onRena
     saved.current = latest.current
     writes.current++
     setUnsaved('')
-    onSaved?.()
+    onSaved?.(file.current, latest.current)
     return true
   }
 
