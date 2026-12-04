@@ -7,6 +7,8 @@ export interface NoteInfo {
   title: string
   /** ISO 8601 */
   created: string
+  /** Começo do texto, para a lista; ausente se a Nota está vazia ou não abre. */
+  preview?: string
   /** Motivo de a Nota não abrir; ausente se abre. */
   unreadable?: string
 }

@@ -244,6 +244,7 @@ A única forma fora desse sistema é a barra de 3 px do item selecionado, com ra
 - **Disabled:** opacidade de 0,5 e sem sombra.
 - **Pressed** (`aria-pressed="true"`, como Dictate em andamento): fundo `sel`, texto `sel-tinta`, borda `acao-texto`.
 - **Alto contraste do Windows** (`forced-colors`): ícones em `ButtonText`; item selecionado e botão ligado em `Highlight`.
+- **Hierarquia na janela principal:** contorno só em "+ Note" e "Dictate". "Move" e "Delete" da Nota são discretos.
 
 ### Inputs
 - **Style:** altura de 32 px, padding de 0 8 px, fundo `elevado`, borda de 1 px `borda`, raio de 6 px, texto `tinta`, sem sombra.

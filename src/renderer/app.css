@@ -72,6 +72,8 @@ button:disabled { opacity: 0.5; background: var(--elevado); box-shadow: none; }
 .heading h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heading button { flex: none; white-space: nowrap; }
 ul { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 4px; list-style: none; }
+/* Versão organizada e Slides não são Notas: ficam num grupo próprio, ao pé da coluna. */
+ul.panels { flex: none; overflow: visible; padding-block: 8px 4px; border-top: 1px solid var(--linha); }
 
 input {
   width: 100%;
@@ -102,6 +104,7 @@ button.item {
 }
 button.item span, button.item { overflow-wrap: anywhere; }
 button.item small { color: var(--fraco); font-size: 12px; }
+button.item small.detail { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.item[aria-current='true'] { background: var(--sel); color: var(--sel-tinta); }
 button.item[aria-current='true'] small { color: inherit; }
 button.item[aria-current='true']::before {
@@ -162,7 +165,7 @@ button.only-icon { display: grid; place-items: center; width: var(--controle); p
 .heading { min-height: var(--controle); }
 .add-note { flex: none; margin: 4px 4px 0; }
 .add-row { display: flex; flex: none; gap: 8px; margin: 4px 4px 0; }
-.add-row > .add-note { flex: 1; margin: 0; }
+.add-row > .add-note { flex: 1; justify-content: center; margin: 0; }
 
 /* Barra inferior: andamento do download do modelo; só aparece quando há algo a mostrar. */
 .bottom-bar { flex: none; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-top: 1px solid var(--linha); background: var(--coluna); }
@@ -212,6 +215,7 @@ button.danger:hover { background: var(--perigo-hover); border-color: var(--perig
 .icon-copy { mask-image: url('@fluentui/svg-icons/icons/copy_16_regular.svg'); }
 .icon-checkmark { mask-image: url('@fluentui/svg-icons/icons/checkmark_16_regular.svg'); }
 .icon-refresh { mask-image: url('@fluentui/svg-icons/icons/arrow_clockwise_16_regular.svg'); }
+.icon-mic { mask-image: url('@fluentui/svg-icons/icons/mic_16_regular.svg'); }
 .icon.spinning { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 button.with-icon { display: inline-flex; align-items: center; gap: 8px; }
@@ -257,8 +261,10 @@ dialog.settings[open] { display: flex; flex-direction: column; max-height: min(7
 /* Estado do Claude Code. O terminal é escuro nos dois temas, por isso repete valores do tema escuro em vez de usar os tokens. */
 .claude { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; }
 .claude p { margin: 0; color: var(--fraco); }
-.claude.compact { margin-top: auto; padding: 8px 0; }
-.claude.compact + .settings-button { margin-top: 0; }
+.claude.compact { padding: 8px 0; }
+/* Rodapé dos Assuntos: uma linha, só quando há problema, que abre as Configurações. */
+.claude-line { flex: none; height: auto; min-height: var(--controle); margin-top: auto; padding: 4px 12px; color: var(--fraco); text-align: left; }
+.claude-line + .settings-button { margin-top: 0; }
 .claude-command {
   display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
   padding: 4px 4px 4px 12px;
@@ -273,13 +279,13 @@ dialog.settings[open] { display: flex; flex-direction: column; max-height: min(7
 }
 .claude-command button.copy:hover { background: rgb(255 255 255 / 10%); color: #e4e8f0; }
 .claude-command button.copy:focus-visible { outline-color: #a2bcff; }
-/* Na coluna estreita do rodapé, o comando cabe numa linha: sem o prompt e com a fonte um passo menor. */
+/* No bloco compacto, o comando cabe numa linha: sem o prompt e com a fonte um passo menor. */
 .claude.compact .claude-command { gap: 6px; padding-left: 10px; }
 .claude.compact .claude-command .prompt { display: none; }
 .claude.compact .claude-command code { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .claude-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* O bloco de geração já mostra o estado, junto do botão bloqueado: o do rodapé não o repete. */
-.columns:has(.generate .claude) .subjects:not(.drawer) .claude { display: none; }
+.columns:has(.generate .claude) .subjects:not(.drawer) .claude-line { display: none; }
 .claude button { white-space: nowrap; }
 .claude [role='alert'] { color: var(--perigo); overflow-wrap: anywhere; user-select: text; }
 

@@ -14,6 +14,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import type { NoteInfo, SaveOutcome } from '../shared/api'
+import { preview } from '../shared/preview'
 
 const MAX_BYTES = 1024 * 1024
 const MAX_NAME = 120
@@ -144,8 +145,11 @@ const reason = (error: unknown) =>
 function noteInfo(path: string, file: string): NoteInfo {
   let created: Date | undefined
   let unreadable: string | undefined
+  let start = ''
   try {
-    created = split(readText(path)).created
+    const content = split(readText(path))
+    created = content.created
+    start = preview(content.body)
   } catch (error) {
     // Ilegível continua na lista, com a data do arquivo e o motivo; nunca é alterada.
     unreadable = reason(error)
@@ -154,6 +158,7 @@ function noteInfo(path: string, file: string): NoteInfo {
     file,
     title: file.slice(0, -3),
     created: (created ?? statSync(path).mtime).toISOString(),
+    ...(start && { preview: start }),
     ...(unreadable && { unreadable }),
   }
 }
