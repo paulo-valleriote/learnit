@@ -58,6 +58,7 @@ import { createEngine, type Engine } from './engine'
 import { engineCommand } from './engine-command'
 import { licensesFile } from './licenses'
 import { loadSettings, saveSettings, type Settings } from './settings'
+import { isMicGain, MIC_GAIN_DEFAULT } from '../shared/mic'
 import { claimSingleInstance } from './single-instance'
 import { createLog, errorCode } from './log'
 import { initialWindow } from './window-bounds'
@@ -468,6 +469,12 @@ function start(): void {
   handle('mic:set', (id) => {
     if (id !== undefined && (typeof id !== 'string' || id.length > 512)) throw new Error('Invalid microphone')
     settings.microphone = id
+    save()
+  })
+  handle('mic:gain:get', () => settings.micGain ?? MIC_GAIN_DEFAULT)
+  handle('mic:gain:set', (gain) => {
+    if (!isMicGain(gain)) throw new Error('Invalid microphone gain')
+    settings.micGain = gain
     save()
   })
   // Suspender ou bloquear o Windows para o Ditado; a interface cuida do que estava gravando.

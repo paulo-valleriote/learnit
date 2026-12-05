@@ -142,6 +142,9 @@ export interface Api {
   /** Id do microfone escolhido; ausente = padrão do Windows. */
   getMicrophone(): Promise<string | undefined>
   setMicrophone(id: string | undefined): Promise<void>
+  /** Ganho do microfone no Ditado, em dB. */
+  getMicGain(): Promise<number>
+  setMicGain(gain: number): Promise<void>
   /** Sobe o motor de transcrição (se preciso) e espera o aquecimento. Exige o modelo baixado. */
   ensureEngine(): Promise<void>
   /** WAV de um trecho, em memória; devolve o texto. */

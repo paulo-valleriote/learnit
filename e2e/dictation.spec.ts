@@ -106,6 +106,9 @@ test('Ditado com Ctrl+D na Nota aberta acrescenta ao texto que já existe', asyn
 test('Configurações mostram o microfone escolhido e o atalho', async () => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('combobox', { name: 'Microphone' })).toHaveValue('')
+  await expect(page.getByRole('slider', { name: /Microphone gain/ })).toHaveValue('6')
+  await page.getByRole('button', { name: 'Test microphone' }).click()
+  await expect(page.getByText(/Level -?\d+ dBFS/)).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('settings-microphone.png') })
   await page.keyboard.press('Escape')
 })

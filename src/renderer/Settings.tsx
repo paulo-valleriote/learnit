@@ -3,6 +3,7 @@ import { isTheme, THEMES, type Theme } from '../shared/theme'
 import type { ModelState, UpdateState } from '../shared/api'
 import { message } from './message'
 import { listMicrophones } from './dictation/capture'
+import { MicTest } from './MicTest'
 import { percent, useModel } from './useModel'
 import { ClaudeStatus, LABEL } from './ClaudeStatus'
 import { useClaude } from './useClaude'
@@ -26,6 +27,8 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [theme, setTheme] = useState<Theme>('system')
   const [error, setError] = useState('')
+  const [micError, setMicError] = useState('')
+  const [shown, setShown] = useState(false)
   const [logsError, setLogsError] = useState('')
   const model = useModel()
   const claude = useClaude()
@@ -47,6 +50,8 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
   // Lista ao abrir: o Windows pode ter trocado os microfones desde a última vez.
   const open = () => {
     setError('')
+    setMicError('')
+    setShown(true)
     void listMicrophones().then(setMicrophones, () => setMicrophones([]))
     dialog.current?.showModal()
   }
@@ -80,7 +85,7 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
         <span className="icon icon-settings" aria-hidden="true" />
         Settings
       </button>
-      <dialog ref={dialog} className="settings" aria-labelledby="settings-title">
+      <dialog ref={dialog} className="settings" aria-labelledby="settings-title" onClose={() => setShown(false)}>
         <header className="settings-head">
           <h1 id="settings-title">Settings</h1>
         </header>
@@ -110,6 +115,8 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
                 ))}
               </select>
             </label>
+            <MicTest microphone={microphone} open={shown} onError={setMicError} />
+            {micError && <p role="alert">{micError}</p>}
             <p>Shortcut: Ctrl+D, with learn it in focus.</p>
           </section>
           <section className="folder" aria-labelledby="folder-title">

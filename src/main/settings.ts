@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { isMicGain } from '../shared/mic'
 import { isTheme, type Theme } from '../shared/theme'
 import type { SavedWindow } from './window-bounds'
 import type { UpdateCheck } from './update-check'
@@ -11,6 +12,8 @@ export interface Settings {
   window?: SavedWindow
   /** Id do microfone escolhido nas Configurações; ausente = padrão do Windows. */
   microphone?: string
+  /** Ganho do microfone em dB; ausente = o padrão. */
+  micGain?: number
   /** Aviso de privacidade de Organizar confirmado (uma vez, antes da primeira geração). */
   organizeConsent?: boolean
   /** Aviso de versão nova; ausente = ligado. */
@@ -41,6 +44,7 @@ function parse(content: string): Settings | null {
     if (value.folder !== undefined && typeof value.folder !== 'string') return null
     if (value.window !== undefined && !isSavedWindow(value.window)) return null
     if (value.microphone !== undefined && typeof value.microphone !== 'string') return null
+    if (value.micGain !== undefined && !isMicGain(value.micGain)) return null
     if (value.organizeConsent !== undefined && typeof value.organizeConsent !== 'boolean') return null
     if (value.checkUpdates !== undefined && typeof value.checkUpdates !== 'boolean') return null
     if (value.updateCheck !== undefined && !isUpdateCheck(value.updateCheck)) return null

@@ -46,6 +46,8 @@ const api: Api = {
   },
   getMicrophone: () => ipcRenderer.invoke('mic:get'),
   setMicrophone: (id) => ipcRenderer.invoke('mic:set', id),
+  getMicGain: () => ipcRenderer.invoke('mic:gain:get'),
+  setMicGain: (gain) => ipcRenderer.invoke('mic:gain:set', gain),
   ensureEngine: () => ipcRenderer.invoke('engine:ensure'),
   transcribe: (wav) => ipcRenderer.invoke('engine:transcribe', wav),
   getClaude: () => ipcRenderer.invoke('claude:get'),
