@@ -52,7 +52,7 @@ import {
   subjectPath,
 } from './notes'
 import { openWebLink } from './links'
-import { available, checkForUpdate, updateSource } from './update-check'
+import { available, checkForUpdate, checkNow, manualResult, scheduleChecks, updateSource, type UpdateCheck } from './update-check'
 import { createModelManager, MODEL } from './model'
 import { createEngine, type Engine } from './engine'
 import { engineCommand } from './engine-command'
@@ -60,7 +60,7 @@ import { licensesFile } from './licenses'
 import { loadSettings, saveSettings, type Settings } from './settings'
 import { isMicGain, MIC_GAIN_DEFAULT } from '../shared/mic'
 import { claimSingleInstance } from './single-instance'
-import { createLog, errorCode } from './log'
+import { createLog, errorCode, type LogFields } from './log'
 import { initialWindow } from './window-bounds'
 import { createClaudeChecker } from './claude'
 import { claudeProgram } from './claude-command'
@@ -337,7 +337,7 @@ function start(): void {
     emit: (state) => mainWindow?.webContents.send('model:changed', state),
     log: (event, fields) => log.write(event, fields),
   })
-  // Aviso de versão nova (spec, seção 13): consulta ao abrir, no máximo 1 vez por dia; falha em silêncio.
+  // Aviso de versão nova (spec, seção 13): 1 vez por dia, ao abrir ou com o app aberto; falha em silêncio.
   const enabled = () => settings.checkUpdates !== false
   const updates = () => ({ enabled: enabled(), notice: available(enabled(), settings.updateCheck, app.getVersion()) })
   const notifyUpdates = () => mainWindow?.webContents.send('update:changed', updates())
@@ -348,21 +348,28 @@ function start(): void {
     save()
     notifyUpdates()
   })
-  const checkUpdates = async () => {
-    const next = await checkForUpdate({
-      enabled: enabled(),
-      last: settings.updateCheck,
-      now: Date.now(),
-      fetcher: fetch,
-      source: updateSource(),
-      log: (event, fields) => log.write(event, fields),
-    })
-    if (!next) return
-    settings.updateCheck = next
+  const request = () => ({
+    last: settings.updateCheck,
+    now: Date.now(),
+    fetcher: fetch,
+    source: updateSource(),
+    log: (event: string, fields?: LogFields) => log.write(event, fields),
+  })
+  const keep = (check: UpdateCheck) => {
+    settings.updateCheck = check
     save()
     notifyUpdates()
   }
-  void checkUpdates().catch((error) => log.write('update-check-failed', { code: errorCode(error) }))
+  const checkUpdates = async () => {
+    const next = await checkForUpdate({ enabled: enabled(), ...request() })
+    if (next) keep(next)
+  }
+  scheduleChecks(checkUpdates, (error) => log.write('update-check-failed', { code: errorCode(error) }))
+  handle('update:check', async () => {
+    const result = await checkNow(request())
+    keep(result.check)
+    return manualResult(result, app.getVersion())
+  })
   handle('model:get', () => models.get())
   handle('model:start', () => models.start())
   handle('model:cancel', () => models.cancel())

@@ -1,5 +1,7 @@
-// Aviso de versão nova (spec, seções 4 e 13): consulta as releases publicadas ao abrir, no máximo 1 vez por dia.
-// Falha em silêncio; o link é montado aqui, a partir da versão validada, nunca vindo da resposta.
+// Aviso de versão nova (spec, seções 4 e 13): consulta as releases publicadas 1 vez por dia,
+// ao abrir ou com o app aberto, e quando a pessoa pede.
+// A consulta automática falha em silêncio; o link é montado aqui, a partir da versão validada, nunca vindo da resposta.
+import type { ManualCheck } from '../shared/api'
 import { errorCode, type LogFields } from './log'
 
 export const REPO = 'paulo-valleriote/learnit'
@@ -7,6 +9,7 @@ export const REPO = 'paulo-valleriote/learnit'
 export const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=10`
 const RELEASE_PAGE = `https://github.com/${REPO}/releases/tag/`
 const DAY_MS = 24 * 60 * 60 * 1000
+const TICK_MS = 60 * 60 * 1000
 const TIMEOUT_MS = 10_000
 const MAX_BYTES = 1024 * 1024
 const TAG = /^v(\d+\.\d+\.\d+)$/
@@ -116,14 +119,38 @@ export interface CheckOptions {
   log?: (event: string, fields?: LogFields) => void
 }
 
-/** Faz a consulta se for devida e devolve o novo estado para guardar; `undefined` se não consultou. Nunca lança. */
-export async function checkForUpdate({ enabled, last, now, fetcher, source, log }: CheckOptions): Promise<UpdateCheck | undefined> {
-  if (source === undefined || !shouldCheck(enabled, last, now)) return undefined
+/** Consulta já, sem olhar o intervalo; `failed` quando não deu para saber qual é a última versão. Nunca lança. */
+export async function checkNow({ last, now, fetcher, source, log }: Omit<CheckOptions, 'enabled'>): Promise<{ check: UpdateCheck; failed: boolean }> {
   try {
-    return { at: now, latest: await fetchNewest(fetcher, source) }
+    if (source === undefined) throw new Error('No update source')
+    const latest = await fetchNewest(fetcher, source)
+    return { check: { at: now, latest }, failed: latest === undefined }
   } catch (error) {
     log?.('update-check-failed', { code: errorCode(error) })
     // A tentativa conta: falhar não faz consultar de novo a cada abertura.
-    return { at: now, latest: last?.latest }
+    return { check: { at: now, latest: last?.latest }, failed: true }
   }
+}
+
+/** Faz a consulta se for devida e devolve o novo estado para guardar; `undefined` se não consultou. Nunca lança. */
+export async function checkForUpdate({ enabled, ...options }: CheckOptions): Promise<UpdateCheck | undefined> {
+  if (options.source === undefined || !shouldCheck(enabled, options.last, options.now)) return undefined
+  return (await checkNow(options)).check
+}
+
+/**
+ * Chama `check` já e de hora em hora; é `check` que decide se passou um dia.
+ * A hora curta também cobre o PC que ficou suspenso.
+ */
+export function scheduleChecks(check: () => Promise<void>, onError: (error: unknown) => void): void {
+  const run = () => void check().catch(onError)
+  run()
+  setInterval(run, TICK_MS)
+}
+
+/** Resposta ao pedido da pessoa; vale mesmo com a verificação automática desligada. */
+export function manualResult({ check, failed }: { check: UpdateCheck; failed: boolean }, current: string): ManualCheck {
+  if (failed) return { status: 'failed' }
+  const notice = available(true, check, current)
+  return notice ? { status: 'available', ...notice } : { status: 'current' }
 }

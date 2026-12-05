@@ -89,6 +89,11 @@ test('mostra o link da versão nova, abre só por clique e some quando desligado
 
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('checkbox', { name: 'Check for new versions' }).uncheck()
+  // A pedido, consulta na hora, mesmo dentro do dia e com a verificação automática desligada.
+  await page.getByRole('button', { name: 'Check for updates' }).click()
+  await expect(page.getByRole('link', { name: 'Download learn it 9.9.9' })).toBeVisible()
+  expect(hits).toBe(2)
+  await page.screenshot({ path: test.info().outputPath('check-for-updates.png') })
   await page.keyboard.press('Escape')
   await expect(notice).toHaveCount(0)
 })

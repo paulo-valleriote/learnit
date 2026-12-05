@@ -1,11 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   available,
   checkForUpdate,
+  checkNow,
+  manualResult,
   isNewer,
   newestRelease,
   RELEASES_API,
   releaseUrl,
+  scheduleChecks,
   shouldCheck,
   updateSource,
   type UpdateCheck,
@@ -147,5 +150,81 @@ describe('aviso', () => {
 describe('origem da consulta', () => {
   it('fora do build de teste, é o GitHub do projeto', () => {
     expect(updateSource({})).toBe(RELEASES_API)
+  })
+})
+
+describe('consulta a pedido', () => {
+  const ask = async (fetcher: () => Promise<Response>, last?: UpdateCheck) =>
+    manualResult(await checkNow({ last, now: NOW, fetcher, source: RELEASES_API }), '0.1.0')
+
+  it('ignora o intervalo de um dia', async () => {
+    const result = await ask(async () => json([release('v0.2.0', false)]), { at: NOW - 1000, latest: '0.1.0' })
+    expect(result).toEqual({ status: 'available', version: '0.2.0', url: releaseUrl('0.2.0') })
+  })
+
+  it('sem versão nova: em dia', async () => {
+    expect(await ask(async () => json([release('v0.1.0', false)]))).toEqual({ status: 'current' })
+  })
+
+  it.each([
+    ['erro de rede ou status', async () => new Response('x', { status: 500 })],
+    ['resposta sem nenhuma versão', async () => json([])],
+  ])('%s: diz que falhou, mesmo com uma versão nova já vista', async (_, respond) => {
+    expect(await ask(respond, { at: NOW, latest: '0.2.0' })).toEqual({ status: 'failed' })
+  })
+})
+
+describe('consulta com o app aberto', () => {
+  const HOUR = DAY / 24
+  beforeEach(() => void vi.useFakeTimers({ now: NOW }))
+  afterEach(() => void vi.useRealTimers())
+
+  // Liga o agendamento à consulta de verdade, guardando o estado como o processo principal faz.
+  const open = (last?: UpdateCheck) => {
+    let enabled = true
+    const fetcher = vi.fn(async () => json([release('v0.2.0', false)]))
+    scheduleChecks(async () => {
+      last = (await checkForUpdate({ enabled, last, now: Date.now(), fetcher, source: RELEASES_API })) ?? last
+    }, vi.fn())
+    return { fetcher, disable: () => void (enabled = false) }
+  }
+
+  it('consulta ao abrir e depois só quando passa um dia', async () => {
+    const { fetcher } = open()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(DAY - HOUR)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(HOUR)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(DAY)
+    expect(fetcher).toHaveBeenCalledTimes(3)
+  })
+
+  it('aberto dentro do dia: consulta quando o dia vence, sem reabrir', async () => {
+    const { fetcher } = open({ at: NOW - DAY + 2 * HOUR })
+    await vi.advanceTimersByTimeAsync(HOUR)
+    expect(fetcher).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(HOUR)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('desligada com o app aberto: não consulta mais', async () => {
+    const { fetcher, disable } = open()
+    await vi.advanceTimersByTimeAsync(0)
+    disable()
+    await vi.advanceTimersByTimeAsync(3 * DAY)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('uma consulta que lança não para as seguintes', async () => {
+    const onError = vi.fn()
+    const check = vi.fn(async () => {
+      throw new Error('disk full')
+    })
+    scheduleChecks(check, onError)
+    await vi.advanceTimersByTimeAsync(HOUR)
+    expect(check).toHaveBeenCalledTimes(2)
+    expect(onError).toHaveBeenCalledTimes(2)
   })
 })

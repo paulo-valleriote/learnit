@@ -39,6 +39,9 @@ export interface UpdateState {
   notice?: { version: string; url: string }
 }
 
+/** Resposta ao "Check for updates". */
+export type ManualCheck = { status: 'current' } | { status: 'failed' } | { status: 'available'; version: string; url: string }
+
 /** Motivo de o Ditado parar sem a pessoa pedir: o Windows suspendeu ou bloqueou. */
 export type DictationInterrupt = 'suspend' | 'lock'
 
@@ -170,6 +173,8 @@ export interface Api {
   /** Aviso de versão nova e se a verificação está ligada. */
   getUpdates(): Promise<UpdateState>
   setUpdates(enabled: boolean): Promise<void>
+  /** Consulta já, a pedido da pessoa. */
+  checkUpdates(): Promise<ManualCheck>
   onUpdatesChange(listener: (state: UpdateState) => void): () => void
   /** Estado dos Slides no Assunto. */
   getSlides(subject: string): Promise<SlidesState>
