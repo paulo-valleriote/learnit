@@ -251,6 +251,9 @@ dialog.settings[open] { display: flex; flex-direction: column; max-height: min(7
 .settings-body .appearance select { min-width: 160px; font-weight: 400; }
 .settings-body .field { flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 8px; width: 100%; }
 .settings-body .field select { width: 100%; }
+.settings-body .field input[type='range'] { width: 100%; margin: 0; padding: 0; accent-color: var(--acao); }
+.settings-body .dictation meter { width: 100%; height: 16px; }
+.settings-body .mic-reading { color: var(--tinta); font-variant-numeric: tabular-nums; }
 .settings-body label.check { justify-content: flex-start; }
 .settings-body input[type='checkbox'] { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--acao); }
 .settings-body .folder code { display: block; max-width: 100%; padding: 6px 10px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--coluna); color: var(--tinta); font-size: 13px; overflow-wrap: anywhere; user-select: text; }

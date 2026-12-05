@@ -3,7 +3,7 @@ import { SAMPLE_RATE } from '../../shared/wav'
 /** Quadro de análise: 100 ms. */
 export const FRAME_SAMPLES = SAMPLE_RATE / 10
 /** RMS acima disto é fala. */
-const SPEECH_LEVEL = 0.01
+export const SPEECH_LEVEL = 0.01
 /**
  * Silêncio que fecha um trecho. Pausa de palavra não corta: com 500 ms a frase ia em pedaços curtos,
  * e o motor transcrevia mal os pedaços (alucinava "Orange.", "uh...", "[silêncio]"). 1,5 s dá margem sobre as pausas de frase.
@@ -21,7 +21,7 @@ export interface Segment {
   paragraph: boolean
 }
 
-function rms(frame: Float32Array): number {
+export function rms(frame: Float32Array): number {
   let sum = 0
   for (const sample of frame) sum += sample * sample
   return Math.sqrt(sum / frame.length)

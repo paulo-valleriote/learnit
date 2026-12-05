@@ -158,14 +158,16 @@ export function useDictation({
       if (live.segmenter.silenceMs() >= SILENCE_STOP_MS) void stop('silence')
     }
 
+    // Sem o ganho salvo o Ditado ainda funciona, sem reforço.
+    const gain = await window.learnit.getMicGain().catch(() => 0)
     try {
-      current.mic = await openMicrophone(microphone, onBlock, () => void stop('mic'))
+      current.mic = await openMicrophone(microphone, onBlock, () => void stop('mic'), gain)
     } catch (error) {
       const name = (error as Error).name
       if (microphone && (name === 'NotFoundError' || name === 'OverconstrainedError')) {
         // Microfone escolhido sumiu: usa o padrão e avisa (spec, seção 6).
         try {
-          current.mic = await openMicrophone(undefined, onBlock, () => void stop('mic'))
+          current.mic = await openMicrophone(undefined, onBlock, () => void stop('mic'), gain)
           current.notice = 'The chosen microphone is missing; using the default one.'
         } catch (fallback) {
           return fail(fallback as Error)
