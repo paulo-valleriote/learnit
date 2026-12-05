@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isTheme, THEMES, type Theme } from '../shared/theme'
-import type { ModelState, UpdateState } from '../shared/api'
+import type { ManualCheck, ModelState, UpdateState } from '../shared/api'
 import { message } from './message'
 import { listMicrophones } from './dictation/capture'
 import { MicTest } from './MicTest'
@@ -40,6 +40,8 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
   const [microphones, setMicrophones] = useState<{ id: string; label: string }[]>([])
   const [microphone, setMicrophone] = useState('')
   const [updates, setUpdates] = useState<UpdateState>()
+  const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState<ManualCheck>()
 
   useEffect(() => {
     void window.learnit.getTheme().then(setTheme)
@@ -52,6 +54,7 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
     setError('')
     setMicError('')
     setShown(true)
+    setChecked(undefined)
     void listMicrophones().then(setMicrophones, () => setMicrophones([]))
     dialog.current?.showModal()
   }
@@ -59,6 +62,13 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
   const chooseMicrophone = (id: string) => {
     setMicrophone(id)
     void window.learnit.setMicrophone(id || undefined).catch((reason) => setError(message(reason)))
+  }
+
+  const checkForUpdates = async () => {
+    setChecking(true)
+    setChecked(undefined)
+    setChecked(await window.learnit.checkUpdates().catch((): ManualCheck => ({ status: 'failed' })))
+    setChecking(false)
   }
 
   const choose = (value: string) => {
@@ -157,8 +167,27 @@ export function Settings({ folder, onChangeFolder, onModel }: Props) {
               Check for new versions
             </label>
             <p>
-              Once a day, when learn it opens, it asks GitHub Releases for the list of published releases. The request
-              has no account or personal data. It only shows a link; nothing is downloaded or installed.
+              Once a day, learn it asks GitHub Releases for the list of published releases. The request has no account
+              or personal data. It only shows a link; nothing is downloaded or installed.
+            </p>
+            <button disabled={checking} onClick={() => void checkForUpdates()}>
+              Check for updates
+            </button>
+            <p role="status">
+              {checking && 'Checking…'}
+              {checked?.status === 'current' && "You're up to date."}
+              {checked?.status === 'failed' && "Couldn't check for updates. Check your connection and try again."}
+              {checked?.status === 'available' && (
+                <a
+                  href={checked.url}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    void window.learnit.openLink(checked.url)
+                  }}
+                >
+                  Download learn it {checked.version}
+                </a>
+              )}
             </p>
           </section>
           <section className="privacy" aria-labelledby="privacy-title">

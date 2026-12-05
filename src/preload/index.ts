@@ -75,6 +75,7 @@ const api: Api = {
   },
   getUpdates: () => ipcRenderer.invoke('update:get'),
   setUpdates: (enabled) => ipcRenderer.invoke('update:set', enabled),
+  checkUpdates: () => ipcRenderer.invoke('update:check'),
   onUpdatesChange: (listener) => {
     const on = (_: unknown, state: UpdateState) => listener(state)
     ipcRenderer.on('update:changed', on)
